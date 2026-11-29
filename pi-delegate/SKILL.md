@@ -29,15 +29,23 @@ conversation's context, or when it is security-critical.
 
 | Work | Model |
 |---|---|
-| General fixes (default) | `opencode-go/glm-5.3` (on a $200 promotion; see the avoid list) |
-| Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` (ChatGPT Plus quota) |
-| Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/kimi-k2.7-code` |
-| Cheap, fast, large-context sweeps; extra reviewer when allowance is tight | `opencode-go/deepseek-v4.1-flash` |
-| Throwaway prototypes | `opencode-go/longcat-2.5-preview-free` while pi still serves it; then `opencode-go/beam-free` |
+| General fixes (default) | `openai/gpt-6.2-sol` (ChatGPT Plus quota) |
+| Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` |
+| Mechanical edits, writing tests, lint/type fix-ups | `openai/gpt-6.2-sol` |
+| Throwaway prototypes | `openai/gpt-6.2-sol` |
+
+**OpenCode Go is paused (from the user, 2026-11-29): no `opencode-go/*` model is on the roster.**
+The user paused that subscription, so every task runs on ChatGPT Plus and `scripts/run.sh` refuses
+`opencode-go/*`. The Go notes below (avoid list, allowance, trial group, go-models.md) are kept for
+when the subscription resumes; ignore them until the user says it has. When it resumes, the roster
+before the pause was: general fixes `opencode-go/glm-5.3`, mechanical/tests
+`opencode-go/kimi-k2.7-code`, cheap sweeps and extra reviews `opencode-go/deepseek-v4.1-flash`,
+prototypes `opencode-go/beam-free` (check glm-5.3's $200 promotion first).
 
 - Reviews: the primary safety reviewer is a Plus model that didn't write the code, so nothing grades
-  itself: `openai/gpt-6.2-astra` reviews gpt-6.2-sol's work, and gpt-6.2-sol reviews astra's or a Go
-  model's. glm-5.3 and deepseek-v4.1-flash are extra reviewers, or cheap spec reviewers.
+  itself: `openai/gpt-6.2-astra` reviews gpt-6.2-sol's work, and gpt-6.2-sol reviews astra's. While
+  Go is paused there is no cheap extra reviewer; use your own review, or a second sol run on a
+  narrow brief, where an extra one is warranted.
 - Follow-up fixes from review go to gpt-6.2-sol or astra in a brief, unless writing the brief costs
   about as much as the fix or the code is protect-listed.
 - **Never** `openai/gpt-6-sol`, and no longer `openai/gpt-6.1-sol` or `openai/gpt-6-astra` (replaced
@@ -58,8 +66,8 @@ conversation's context, or when it is security-critical.
   flat-rate and the Go allowance is the scarce one, so prefer Plus wherever it suits the task. Its
   per-model caps aren't published: back off only on a Plus rate-limit error or when the user says
   the window is nearly full, not on usage figures alone.
-- pi's default model is `opencode-go/kimi-k2.7-code`, so a forgotten `--model` costs little, but pass
-  it every time anyway.
+- pi's default model is `openai/gpt-6.2-sol` (`~/.pi/agent/settings.json`, from `opencode-go/kimi-k2.7-code`
+  on 2026-11-29 while Go is paused), but pass `--model` every time anyway.
 
 ### The Go allowance
 
@@ -191,7 +199,7 @@ Re-summarise any log with `scripts/summarize.sh <log> [start-epoch]`.
 
 **A run that dies on a provider error still exits 0 from pi.** `run.sh` checks for this and exits 3.
 The summary's `ERROR:` line says why. On `429 GoUsageLimitError` the OpenCode Go window is spent:
-don't retry. Move the run to `openai/gpt-6.2-sol` (Plus quota) if it suits the task, or tell the user
+don't retry. (Go is paused from 2026-11-29; this applies once it resumes.) Move the run to `openai/gpt-6.2-sol` (Plus quota) if it suits the task, or tell the user
 when the window resets and ask.
 
 For a **bake off**, create one worktree per model (`<name>-glm`, `<name>-sol`, …), give each the

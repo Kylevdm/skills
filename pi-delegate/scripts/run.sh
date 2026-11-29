@@ -22,6 +22,8 @@ case "$MODEL" in
   opencode-go/*-contributor) echo "run.sh: ${MODEL#opencode-go/} trains on prompts and completions (Go contributor terms); never send it a brief" >&2; exit 2 ;;
   deepseek/*) echo "run.sh: direct deepseek/* spends paid credits; use opencode-go/* unless the user asked" >&2; exit 2 ;;
   opencode-go/*)
+    # OpenCode Go is paused (user, 2026-11-29). Delete this check when it resumes.
+    echo "run.sh: OpenCode Go is paused; use openai/gpt-6.2-sol (see SKILL.md, Roster)" >&2; exit 2
     # A $15-limit Go model burns the shared allowance four times faster than a
     # $60 one. Set PI_DELEGATE_ALLOW_LOW_LIMIT=1 when the user asked for it.
     limit=$(awk -F'\t' -v m="${MODEL#opencode-go/}" '!/^#/ && $1 == m {print $2}' \
