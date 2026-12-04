@@ -30,7 +30,7 @@ conversation's context, or when it is security-critical.
 | Work | Model |
 |---|---|
 | General fixes (default) | `opencode-go/glm-5.3` (Go, $200 promotion) |
-| Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` (ChatGPT Plus quota) |
+| Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (ChatGPT Plus quota, two accounts) |
 | Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/kimi-k3.1-pro` (Go, $60) |
 | Cheap sweeps and extra reviews | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | Throwaway prototypes | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
@@ -62,6 +62,17 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   in go-limits.tsv and move the general-fix default to `opencode-go/glm-5.3-flash` ($60). The luna
   model is also on ChatGPT Plus, so use it only as `openai/gpt-6-luna`.
   `scripts/run.sh` refuses all of these; `PI_DELEGATE_ALLOW_LOW_LIMIT=1` overrides when the user asked.
+- **Two ChatGPT Plus accounts** (from the user, 2026-12-04): `openai` and `openai-plus2` are
+  separate Plus subscriptions with separate quotas and the same models, so every `openai/<model>`
+  on this page also runs as `openai-plus2/<model>`, and the Never rules apply to both. Spread the
+  load: alternate accounts between runs, put parallel runs (bake-offs, batch waves, an
+  implementation and its review) on different accounts, and on a Plus rate-limit error move the run
+  to the other account before falling back to Go or waiting. `openai-plus2` comes from the
+  pi-codex-accounts extension (`~/.pi/agent/codex-accounts.json`), which copies pi's compiled-in
+  model list, so gpt-6.2-sol and gpt-6.2-astra run there as custom model ids: pi warns
+  `Model "gpt-6.2-sol" not found for provider "openai-plus2". Using custom model id.`, which is
+  harmless (both answered and reasoned at `:high` on 2026-12-04), and its cost figures differ from
+  `openai`'s (both are notional). The extension's `openai-codex-plus2` login is only for quota tools.
 - ChatGPT Plus offers gpt-6.2-sol, gpt-6.2-astra and gpt-6-luna (from the user, 2026-11-26). Older
   Plus models (gpt-6.1-sol, gpt-6-astra, gpt-5.6-*) are off the roster. Plus is
   flat-rate and the Go allowance is the scarce one, so prefer Plus wherever it suits the task. Its
@@ -204,7 +215,7 @@ Re-summarise any log with `scripts/summarize.sh <log> [start-epoch]`.
 
 **A run that dies on a provider error still exits 0 from pi.** `run.sh` checks for this and exits 3.
 The summary's `ERROR:` line says why. On `429 GoUsageLimitError` the OpenCode Go window is spent:
-don't retry. Move the run to `openai/gpt-6.2-sol` (Plus quota) if it suits the task, or tell the user
+don't retry. Move the run to `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (Plus quota) if it suits the task, or tell the user
 when the window resets and ask.
 
 For a **bake off**, create one worktree per model (`<name>-glm`, `<name>-sol`, …), give each the

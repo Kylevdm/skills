@@ -52,6 +52,9 @@ median allowance per model and task; council records are `task=spec-review`.
 Check the Go window by pi-delegate's launch rule: `bench.sh --window` plus an estimate per Go seat
 (its `spec-review` median allowance, or 5% without data) stays within the month's pace budget and the hard caps. A Go seat that doesn't
 fit moves to `openai/gpt-6.2-sol` when sol isn't seated already, and otherwise waits.
+There are two ChatGPT Plus accounts, `openai` and `openai-plus2` (see pi-delegate "Roster"): when
+two Plus models sit, run them on different accounts, and a Plus seat that hits a rate limit moves
+to the other account.
 
 **Claude seat (optional).** Add a background Claude subagent as an extra seat only when the
 document turns on context that can't be copied into `.council/` (live system data, a judgement

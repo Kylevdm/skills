@@ -87,12 +87,18 @@ def mean_score(rs):
     values = [v for v in map(score, rs) if v is not None]
     return statistics.mean(values) if values else None
 
+def mkey(r):
+    """provider/model, with every ChatGPT Plus account (openai, openai-plus2, ...) pooled as openai:
+    the accounts serve the same models, so their runs score together."""
+    prov = "openai" if r["provider"].startswith("openai") else r["provider"]
+    return f'{prov}/{r["model"]}'
+
 def cells(rs):
     """(kind, size, risk, model) -> scored runs, for the matrix and the baseline."""
     out = defaultdict(list)
     for r in rs:
         if score(r) is not None:
-            out[(kind(r), r.get("size", "-"), r.get("risk", "-"), f'{r["provider"]}/{r["model"]}')].append(r)
+            out[(kind(r), r.get("size", "-"), r.get("risk", "-"), mkey(r))].append(r)
     return out
 
 if args[:1] == ["--export-baseline"]:
@@ -195,7 +201,7 @@ runs = [r for r in runs if (since is None or r["_start"] >= since) and (role is 
 
 groups = defaultdict(list)
 for r in runs:
-    groups[(f'{r["provider"]}/{r["model"]}', r.get("task", "?"), r.get("size", "?"))].append(r)
+    groups[(mkey(r), r.get("task", "?"), r.get("size", "?"))].append(r)
 
 header = ("model", "task", "size", "runs", "merged", "fixed", "rerun", "reject", "relaxed",
           "findings", "excused", "score", "med $", "med allow", "med min")
