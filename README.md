@@ -11,6 +11,13 @@ unpublished files, tracker drift, branch hygiene, running jobs and unkept
 promises; report the loose ends and fix the ones you approve. See
 [check/SKILL.md](check/SKILL.md).
 
+## chief-of-staff
+
+Run a long-lived goal as its directly responsible owner: plan and decide in the main session,
+send building to pi and coordination to background Claude subagents, propose environment
+improvements, and keep a dated wiki so the next session picks up the thread. See
+[chief-of-staff/SKILL.md](chief-of-staff/SKILL.md).
+
 ## fog
 
 Capture, route and maintain unresolved future work across sessions and Wayfinder

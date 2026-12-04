@@ -26,7 +26,7 @@ qwen3.7-plus	60
 deepseek-v4.1-flash	100	was 80 until November 2026
 deepseek-v4-pro	15
 hy4-preview	30
-hy4-flash-free	100	"Hy4 Flash" (user, 2026-12-03); counts against the allowance despite the name
+hy4-flash-free	100	"Hy4 Flash" (user, 2026-12-03); dropped from the roster by the user 2026-12-03
 hy3	60
 grok-4.7	15
 gpt-6-luna	15	also on ChatGPT Plus: use openai/gpt-6-luna

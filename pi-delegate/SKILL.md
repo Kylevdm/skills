@@ -33,13 +33,14 @@ conversation's context, or when it is security-critical.
 | Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` (ChatGPT Plus quota) |
 | Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/kimi-k3.1-pro` (Go, $60) |
 | Cheap sweeps and extra reviews | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
-| Throwaway prototypes | `opencode-go/hy4-flash-free` (Go, $100) |
+| Throwaway prototypes | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 
 **OpenCode Go resumed (from the user, 2026-12-03)** after a pause from 2026-11-29. The user gave
 these monthly limits that day: Kimi K3.1 Pro $60, GLM-5.3 $200, Qwen3.7 Plus $60, DeepSeek V4.1
-Flash $100, Hy4 Flash $100 (recorded in [assets/go-limits.tsv](assets/go-limits.tsv)). Kimi K3.1 Pro
-replaces kimi-k2.7-code for mechanical work and Hy4 Flash replaces beam-free for prototypes; both
-are new, so record their outcomes carefully and show the user the numbers after 5 runs. Qwen3.7 Plus
+Flash $100 (recorded in [assets/go-limits.tsv](assets/go-limits.tsv)). Kimi K3.1 Pro
+replaces kimi-k2.7-code for mechanical work; it is new, so record its outcomes carefully and show the
+user the numbers after 5 runs. On 2026-12-03 the user dropped Hy4 from the roster ("Ditch it");
+prototypes go to deepseek-v4.1-flash. Qwen3.7 Plus
 stays off the roster (weak implementation, dropped 2026-10-25) unless the user asks.
 
 - Reviews: the primary safety reviewer is a Plus model that didn't write the code, so nothing grades
