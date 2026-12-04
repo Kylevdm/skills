@@ -80,10 +80,14 @@ deepseek-v4.1-flash ($100 limit, cheap tokens) is the most allowance-efficient G
 glm-5.3 on its $200 promotion is the strongest one the allowance comfortably affords (bms-flux V1's
 one glm-5.3 run cost $7.55: 50% of the month at $15, 3.8% at $200).
 
-Before launching Go runs, check the window: `scripts/bench.sh --window` sums the allowance used in
-the last 5 hours. Add an estimate for each run you're about to launch (the median for that model
-and task size from `bench.sh`, or 5% while there's no data). Launch only while the total stays under
-15%; anything that doesn't fit goes to a ChatGPT Plus model or waits. `scripts/cost.sh` reports cost
+Before launching Go runs, check the pace: `scripts/bench.sh --window` shows the allowance used in
+the last 5 hours, the last 7 days and this calendar month, and the month's pace budget (day of
+the month ÷ days in the month × 100%). Add an estimate for each run you're about to launch (the
+median for that model and task size from `bench.sh`, or 5% while there's no data). **Pace by the
+month** (from the user, 2026-12-04: the goal is to reach the end of the month): launch while the
+month-to-date total plus the estimate stays within the pace budget. The 5-hour (20%) and weekly
+(50%) caps are only hard stops: a run that would cross one waits. Anything that doesn't fit goes
+to a ChatGPT Plus model or waits. `scripts/cost.sh` reports cost
 and allowance per run and model for any set of logs. When `run.sh` or `cost.sh` says a model is not
 in `go-limits.tsv`, refresh the table from https://opencode.ai/v2/docs/console/go/ first.
 

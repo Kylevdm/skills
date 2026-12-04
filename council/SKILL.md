@@ -50,7 +50,7 @@ median allowance breaking a tie within 0.05. `bench.sh --role review` shows reco
 median allowance per model and task; council records are `task=spec-review`.
 
 Check the Go window by pi-delegate's launch rule: `bench.sh --window` plus an estimate per Go seat
-(its `spec-review` median allowance, or 5% without data) stays under 15%. A Go seat that doesn't
+(its `spec-review` median allowance, or 5% without data) stays within the month's pace budget and the hard caps. A Go seat that doesn't
 fit moves to `openai/gpt-6.2-sol` when sol isn't seated already, and otherwise waits.
 
 **Claude seat (optional).** Add a background Claude subagent as an extra seat only when the

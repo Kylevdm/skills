@@ -170,6 +170,13 @@ if args[:1] == ["--window"]:
         used = sum(r["allowance"] or 0 for r in runs
                    if r["_start"] + timedelta(seconds=r.get("wall_s") or 0) >= now - span)
         print(f"{label:12} {used * 100:5.1f}% of the Go allowance used (window cap {cap}%)")
+    import calendar
+    month_used = sum(r["allowance"] or 0 for r in runs
+                     if (r["_start"].year, r["_start"].month) == (now.year, now.month))
+    days = calendar.monthrange(now.year, now.month)[1]
+    pace = (now.day - 1 + now.hour / 24) / days * 100
+    print(f"{'this month':12} {month_used * 100:5.1f}% of the Go allowance used "
+          f"(pace budget to now {pace:.1f}%, by end of today {now.day / days * 100:.1f}%)")
     unknown = sorted({r["model"] for r in runs if r["provider"] == "opencode-go" and r["allowance"] is None})
     if unknown:
         print("limit unknown for: " + ", ".join(unknown) + " (not counted; refresh go-limits.tsv)")
