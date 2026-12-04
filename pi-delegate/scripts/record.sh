@@ -10,7 +10,7 @@
 # any repo. They hold metrics and labels only: never code, brief text, paths or output.
 # Outcome keys (set after review; see SKILL.md "Benchmark"):
 #   role=implement|review|trial-implement|trial-review|prototype  brief=single|batch
-#   issue=<n>  task=feature|fix|tests|refactor|review|docs  size=S|M|L
+#   issue=<n>  task=feature|fix|tests|refactor|review|spec-review|docs  size=S|M|L
 #   files=<n>  lines=<n> (changed, added+deleted; size S < 150, M < 500, L >= 500)
 #   risk=low|medium|high  touched_safety=true|false  attempt=<n>
 #   outcome=merged|fixed-small|rerun|rejected  findings_real=<n>  findings_total=<n>
