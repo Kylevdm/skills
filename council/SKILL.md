@@ -20,8 +20,12 @@ Pin the document to a commit and give every seat the same evidence.
 - Worktree: `git -C <repo> worktree add --detach <wt-dir>/council-<doc> origin/<default-branch>`.
   Record the commit; every verdict is "true at <sha>".
 - `.council/` in that worktree holds: the document (`<doc>.md`); **settled.md**, every owner decision
-  the document carries, marked decided and outside review; any background the document cites that
-  lives outside the repo (seats can't read outside the worktree).
+  the document carries, marked decided and outside review; and the **outside context**: everything
+  the document cites or links that a seat can't reach from the jail (no network but the model
+  providers, nothing outside the worktree): the body and comments of each linked issue or PR
+  (`gh issue view <n> --comments > .council/issues/<n>.md`), cited wiki, ADR or notes pages from
+  other locations, research files. Every citation in the document must resolve to the worktree or
+  `.council/`.
 - The **rules**: a numbered list of what must hold. Always: every code claim (file:line, name,
   behaviour) is true at the commit; tickets are complete, ordered and independently testable, with
   acceptance criteria that would catch a wrong build; wording follows the repo's glossary. Add each
@@ -30,7 +34,7 @@ Pin the document to a commit and give every seat the same evidence.
 - Brief: copy [assets/seat-brief.md](assets/seat-brief.md) to `.council/brief-<seat>.md` per seat and
   fill it.
 
-Done when the worktree, settled.md, rules and one brief per seat exist.
+Done when the worktree, settled.md, the outside context, the rules and one brief per seat exist.
 
 ## 2. Seat
 
@@ -39,6 +43,12 @@ Three seats by default: `openai/gpt-6.2-astra` and `opencode-go/deepseek-v4.1-fl
 `openai/gpt-6.2-sol`, `opencode-go/glm-5.3` and `opencode-go/kimi-k3.1-pro`: the least-tried model
 until each has 3 council records, then the best score per allowance. Check `bench.sh --window`
 first; a Go seat that doesn't fit the window moves to `openai/gpt-6.2-sol`.
+
+**Claude seat (optional).** Add a background Claude subagent as an extra seat only when the
+document turns on context that can't be copied into `.council/` (live system data, a judgement
+across the whole tracker), and say why in the report. It takes the same brief and output shape,
+and runs on a different Claude model from the one that drafted the document where one is available.
+It is a seat, never the verifier.
 
 Launch every seat in the same turn, in the background, one log each:
 `run.sh <worktree> <model> .council/brief-<seat>.md <doc>-council-<seat>`. Each writes
