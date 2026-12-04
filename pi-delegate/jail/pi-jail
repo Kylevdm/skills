@@ -47,7 +47,8 @@ args=(
   --ro-bind "$GITCONFIG" /tmp/gitconfig
 )
 PATH_IN="$NODE_BIN"
-for d in "$HOME/.nvm" "$HOME/.bun" "$HOME/.config/pi-jail"; do
+# ms-playwright: browser binaries for UI render tests (read-only; owner-approved 2026-12-04).
+for d in "$HOME/.nvm" "$HOME/.bun" "$HOME/.config/pi-jail" "$HOME/.cache/ms-playwright"; do
   [ -d "$d" ] && args+=(--ro-bind "$d" "$d")
 done
 [ -d "$HOME/.bun/bin" ] && PATH_IN="$PATH_IN:$HOME/.bun/bin"

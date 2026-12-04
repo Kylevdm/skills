@@ -3,3 +3,22 @@ ha_spark/devices/inverters/
 ha_spark/energy/supply_guard.py
 ha_spark/energy/soc_monitor.py
 ha_spark_addon/CHANGELOG.md
+# 2026-12-03 owner-approved widening (cos-wiki decisions.md). Review the policy if Claude usage for these grows too much.
+ha_spark/devices/execution.py
+ha_spark/authority.py
+ha_spark/transitions.py
+ha_spark/agent/api_gate.py
+custom_components/ha_spark/authority_store.py
+custom_components/ha_spark/ownership.py
+custom_components/ha_spark/native_write.py
+custom_components/ha_spark/native_holds.py
+custom_components/ha_spark/native_fallback_control.py
+custom_components/ha_spark/guard_loop.py
+custom_components/ha_spark/native_export.py
+custom_components/ha_spark/native_export_write.py
+custom_components/ha_spark/native_export_supervision.py
+custom_components/ha_spark/native_tripwire.py
+custom_components/ha_spark/native_dated_write.py
+custom_components/ha_spark/native_handover.py
+custom_components/ha_spark/native_slots.py
+custom_components/ha_spark/native_clock.py
