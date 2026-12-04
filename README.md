@@ -18,6 +18,12 @@ send building to pi and coordination to background Claude subagents, propose env
 improvements, and keep a dated wiki so the next session picks up the thread. See
 [chief-of-staff/SKILL.md](chief-of-staff/SKILL.md).
 
+## council
+
+Review a spec, ADR or plan with three or more pi models in `pi-jail` on one brief, Claude
+chairing: findings are clustered, verified blind against the code, spot-checked, ruled on with the
+owner, and recorded in the pi-delegate benchmark. See [council/SKILL.md](council/SKILL.md).
+
 ## fog
 
 Capture, route and maintain unresolved future work across sessions and Wayfinder
