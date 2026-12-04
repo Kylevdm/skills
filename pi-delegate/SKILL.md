@@ -68,11 +68,10 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   load: alternate accounts between runs, put parallel runs (bake-offs, batch waves, an
   implementation and its review) on different accounts, and on a Plus rate-limit error move the run
   to the other account before falling back to Go or waiting. `openai-plus2` comes from the
-  pi-codex-accounts extension (`~/.pi/agent/codex-accounts.json`), which copies pi's compiled-in
-  model list, so gpt-6.2-sol and gpt-6.2-astra run there as custom model ids: pi warns
-  `Model "gpt-6.2-sol" not found for provider "openai-plus2". Using custom model id.`, which is
-  harmless (both answered and reasoned at `:high` on 2026-12-04), and its cost figures differ from
-  `openai`'s (both are notional). The extension's `openai-codex-plus2` login is only for quota tools.
+  pi-codex-accounts extension (`~/.pi/agent/codex-accounts.json`), which copies the model list
+  compiled into pi, so a model new to `openai` reaches `openai-plus2` only with a pi release
+  (`pi update self`); until then pi runs it there as a custom model id, with a harmless warning. The
+  extension's `openai-codex-plus2` login is only for quota tools.
 - ChatGPT Plus offers gpt-6.2-sol, gpt-6.2-astra and gpt-6-luna (from the user, 2026-11-26). Older
   Plus models (gpt-6.1-sol, gpt-6-astra, gpt-5.6-*) are off the roster. Plus is
   flat-rate and the Go allowance is the scarce one, so prefer Plus wherever it suits the task. Its
