@@ -1,8 +1,21 @@
 # pi-delegate baseline scores, aggregated from the maintainer's local benchmark
-# (2026-10-25; bench.sh --export-baseline). No repos, issues or code.
+# (2026-12-06; bench.sh --export-baseline). No repos, issues or code.
 # Only cells with 7+ runs are published. score: 0-1, see bench.sh. allowance: median share of the OpenCode Go month (- for Plus).
 # kind	size	risk	model	runs	score	allowance	minutes
-implement	L	high	openai/gpt-6.1-sol	11	0.84	-	11
-implement	M	medium	openai/gpt-6.1-sol	10	0.85	-	7
-review	-	-	openai/gpt-6-astra	20	0.89	-	3
-review	-	-	opencode-go/deepseek-v4.1-flash	8	0.89	0.0011	11
+implement	L	high	openai/gpt-6.1-sol	31	0.46	-	20
+implement	L	high	openai/gpt-6.2-sol	7	0.50	-	21
+implement	L	medium	openai/gpt-6.1-sol	14	0.50	-	14
+implement	L	medium	openai/gpt-6.2-sol	10	0.67	-	24
+implement	M	high	openai/gpt-6.1-sol	11	0.58	-	10
+implement	M	low	openai/gpt-6.1-sol	12	0.75	-	9
+implement	M	medium	openai/gpt-6.1-sol	24	0.74	-	9
+implement	S	low	openai/gpt-6.1-sol	11	0.87	-	7
+implement	S	low	openai/gpt-6.2-sol	16	0.80	-	16
+implement	S	medium	openai/gpt-6.1-sol	13	0.79	-	6
+implement	S	medium	openai/gpt-6.2-sol	10	0.85	-	16
+review	-	-	openai/gpt-6-astra	49	0.84	-	3
+review	-	-	openai/gpt-6.1-sol	28	0.83	-	4
+review	-	-	openai/gpt-6.2-astra	38	0.75	-	3
+review	-	-	openai/gpt-6.2-sol	19	0.74	-	3
+review	-	-	opencode-go/deepseek-v4.1-flash	55	0.78	0.0010	11
+review	-	-	opencode-go/glm-5.2	7	0.66	0.0127	10
