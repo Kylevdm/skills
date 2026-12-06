@@ -339,7 +339,9 @@ local data takes over (`--no-baseline` shows local runs alone). After a batch or
 has shifted, refresh the baseline with `scripts/bench.sh --export-baseline`, read the diff and
 commit it. The export holds kind, size, risk, model, run count, mean score, median allowance and
 minutes per cell, and nothing that identifies a repo, issue or run. A cell is published only once
-it has 7+ runs, so one-off results never become someone else's starting point.
+it has 7+ runs, so one-off results never become someone else's starting point. Models still on
+trial (`PROVISIONAL_MODELS` in bench.sh) also get their smaller cells in
+[assets/provisional.tsv](assets/provisional.tsv), for reading only: `--matrix` never uses it.
 
 ## Safety: don't weaken
 

@@ -44,6 +44,7 @@ OUTCOME_SCORE = {"merged": 1.0, "fixed-small": 0.7, "rerun": 0.3, "rejected": 0.
 BASELINE_WEIGHT = 3
 PRIOR_RUNS, PRIOR_SCORE = 2, 0.7
 MIN_PUBLIC_RUNS = 7
+PROVISIONAL_MODELS = {"opencode-go/glm-5.3"}  # trial models published below MIN_PUBLIC_RUNS
 SIZES, RISKS = ("S", "M", "L"), ("low", "medium", "high")
 NOT_MODEL = {"provider", "brief", "setup"}
 
@@ -114,7 +115,22 @@ if args[:1] == ["--export-baseline"]:
                                f"{mean_score(rs):.2f}",
                                fmt(med([r["allowance"] for r in rs]), ".4f"),
                                fmt(med([r["wall_s"] for r in rs]), ".0f", 1 / 60))) + "\n")
-    print(f"wrote {os.path.normpath(baseline_path)}; review the diff before committing it")
+    provisional_path = os.path.join(os.path.dirname(baseline_path), "provisional.tsv")
+    with open(provisional_path, "w") as f:
+        f.write("# pi-delegate PROVISIONAL scores: cells under the baseline's run minimum, for\n"
+                "# models still being trialled. Too few runs to rank on; --matrix never reads this file.\n"
+                f"# ({datetime.now(timezone.utc):%Y-%m-%d}; bench.sh --export-baseline). No repos, issues or code.\n"
+                "# kind\tsize\trisk\tmodel\truns\tscore\tallowance\tminutes\n")
+        for (k, size, risk, model), rs in sorted(cells(runs).items()):
+            if (model not in PROVISIONAL_MODELS or len(rs) >= MIN_PUBLIC_RUNS
+                    or (k == "implement" and "-" in (size, risk))):
+                continue
+            f.write("\t".join((k, size, risk, model, str(len(rs)),
+                               f"{mean_score(rs):.2f}",
+                               fmt(med([r["allowance"] for r in rs]), ".4f"),
+                               fmt(med([r["wall_s"] for r in rs]), ".0f", 1 / 60))) + "\n")
+    print(f"wrote {os.path.normpath(baseline_path)} and {os.path.normpath(provisional_path)};"
+          " review the diff before committing it")
     sys.exit(0)
 
 if args[:1] == ["--matrix"]:

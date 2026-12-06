@@ -1,0 +1,10 @@
+# pi-delegate PROVISIONAL scores: cells under the baseline's run minimum, for
+# models still being trialled. Too few runs to rank on; --matrix never reads this file.
+# (2026-12-06; bench.sh --export-baseline). No repos, issues or code.
+# kind	size	risk	model	runs	score	allowance	minutes
+implement	L	low	opencode-go/glm-5.3	2	0.25	0.0073	19
+implement	L	medium	opencode-go/glm-5.3	3	0.38	0.0134	24
+implement	M	medium	opencode-go/glm-5.3	2	0.57	0.0022	12
+implement	S	low	opencode-go/glm-5.3	1	1.00	0.0008	5
+implement	S	medium	opencode-go/glm-5.3	1	0.60	0.0010	6
+review	-	-	opencode-go/glm-5.3	3	0.82	0.0018	9
