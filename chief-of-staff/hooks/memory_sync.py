@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Sync the private agent-memory repo at session start and end.
+
+    memory_sync.py start   sync now; print only what Claude should know (SessionStart)
+    memory_sync.py end     sync in a detached process, since SessionEnd gives hooks little time
+
+One sync: commit local notes, rebase on the remote, push. Anything unpushed is scanned for secrets
+first. A finding, a conflict or a network failure stops the sync and leaves every note on disk; the
+next start tries again and says why it failed. It never force-pushes or resolves a conflict.
+"""
+
+import fcntl
+import os
+import re
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(os.environ.get("AGENT_MEMORY_DIR", Path.home() / "agent-memory"))
+BRANCH = "master"
+MAX_BYTES = 1_000_000
+SECRET = re.compile("|".join([
+    r"eyJ[\w-]{15,}\.[\w-]+",
+    r"\bsk[-_][\w-]{16,}",
+    r"gh[pousr]_\w{20,}",
+    r"github_pat_\w{10,}",
+    r"AKIA[A-Z0-9]{16}",
+    r"-----BEGIN [A-Z ]*PRIVATE",
+    r"tskey-[\w-]{8,}",
+    r"xox[bap]-[\w-]{8,}",
+    r"(?:password|passwd|secret|token|api[_-]?key|bearer)[\"' `]*[:=][ \"'`]*[\w+/.-]{10,}",
+    r"://[^/\s:@]+:[^/\s@]+@",
+]), re.I)
+
+
+class Stop(Exception):
+    """The sync cannot go on; the message is for Claude and the owner."""
+
+
+def git(*args, check=True, timeout=20):
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_EDITOR="true", LC_ALL="C")
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        env.pop(name, None)
+    result = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-C", str(REPO), *args],
+                            env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                            errors="replace", timeout=timeout)
+    if check and result.returncode:
+        raise Stop(f"git {args[0]} failed")
+    return result
+
+
+def out(*args):
+    return git(*args).stdout
+
+
+def names(*args):
+    return [name for name in out(*args).split("\0") if name]
+
+
+def refuse_secrets(old, new):
+    """Scan every added line. `new` is "" for the index. Never prints the secret itself."""
+    target = ["--cached", old] if not new else [old, new]
+    for name in names("diff", "--name-only", "--diff-filter=d", "-z", *target):
+        if SECRET.search(name):
+            raise Stop("a file name looks like a secret")
+        if int(out("cat-file", "-s", f"{new}:{name}")) > MAX_BYTES:
+            raise Stop(f"{name} is over {MAX_BYTES} bytes")
+        diff = out("diff", "--text", "--no-ext-diff", "--no-textconv", "-U0", *target, "--", name)
+        body = diff.partition("\n@@")[2]
+        if any(line.startswith("+") and SECRET.search(line) for line in body.splitlines()):
+            raise Stop(f"{name} may contain a secret")
+
+
+def sync():
+    """Return the names of files that changed because of the remote."""
+    if out("branch", "--show-current").strip() != BRANCH or out("ls-files", "-u"):
+        raise Stop(f"the repo is not cleanly on {BRANCH}")
+    git("add", "-A")
+    try:
+        refuse_secrets("HEAD", "")
+    except Exception:
+        git("reset", "-q")
+        raise
+    if git("diff", "--cached", "--quiet", check=False).returncode:
+        git("commit", "-q", "-m", f"Sync from {socket.gethostname()}")
+
+    if git("fetch", "-q", "origin", BRANCH, check=False).returncode:
+        raise Stop("GitHub could not be reached")
+    remote = f"origin/{BRANCH}"
+    incoming = names("diff", "--name-only", "-z", f"HEAD...{remote}")
+    if int(out("rev-list", "--count", f"HEAD..{remote}")):
+        if git("rebase", "-q", remote, check=False).returncode:
+            git("rebase", "--abort", check=False)
+            raise Stop("notes changed on two machines and conflict")
+    # Commit by commit: a secret added and then removed would still be in the pushed history.
+    for commit in out("rev-list", f"{remote}..HEAD").split():
+        refuse_secrets(f"{commit}^", commit)
+    if int(out("rev-list", "--count", f"{remote}..HEAD")):
+        if git("push", "-q", "origin", f"HEAD:{BRANCH}", check=False).returncode:
+            raise Stop("the push was refused")
+    return incoming
+
+
+def run():
+    if not (REPO / ".git").is_dir():
+        return
+    with open(REPO / ".git" / "memory-sync.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return  # another session is already syncing
+        try:
+            incoming = sync()
+        except Stop as stop:
+            print(f"Shared memory did not sync: {stop}. Notes are safe in {REPO}; tell the owner.")
+        except Exception as error:
+            print(f"Shared memory did not sync ({type(error).__name__}). Notes are safe in {REPO}.")
+        else:
+            if incoming:
+                more = f" and {len(incoming) - 5} more" if len(incoming) > 5 else ""
+                print(f"Shared memory updated from another machine: {', '.join(incoming[:5])}{more}.")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["end"]:
+        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "start"],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+    elif sys.argv[1:] == ["start"]:
+        run()
+    else:
+        sys.exit(1)  # not 2: a hook must never block a session
