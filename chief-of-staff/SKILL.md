@@ -69,7 +69,7 @@ next session picks up the thread. Knowledge that lives only in your context is l
 compaction; the wiki is how it reaches the next session.
 
 The wiki is a folder of interlinked markdown pages that outlives this session. Look for an
-existing one first (for ha-spark: `~/ha-spark-wt/cos-wiki/`) and follow its conventions. Only
+existing one first (for ha-spark: `~/agent-memory/ha-spark/wiki/`) and follow its conventions. Only
 if there is none, agree a location with the owner before the first write. Keep it outside the
 repo when it holds household or roadmap detail that must not reach a public repo.
 
@@ -106,8 +106,10 @@ that apply across every session; the detail lives in the wiki.
 ## Skills
 
 The wiki's skills catalogue lists every skill on the machine by task, including ones that are off
-or show only a name. Check it before planning a task. For a skill that is off, read its `SKILL.md`
-at the listed path and follow it; don't re-enable it. Update the catalogue when skills change.
+or show only a name. Check it before planning a task or editing a document. Before editing an
+`AGENTS.md`, `CLAUDE.md` or skill, load `writing-for-agents`. For a skill that is off, read its
+`SKILL.md` at the listed path and follow it; don't re-enable it. Update the catalogue when skills
+change.
 
 ## Improvement loop
 
