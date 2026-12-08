@@ -20,6 +20,7 @@ Work through every category below. Ground each one in a fresh look (a command, a
 - **Hygiene.** Is the checkout on a branch that has already merged? List worktrees and local branches already merged into the default branch. Check that every worktree you'd remove is clean, and say what's in it if it isn't.
 - **Running things.** Background jobs, dev servers, watchers and tunnels started this session. Also scratch or `/tmp` files that hold the only copy of something worth keeping.
 - **Promises.** Anything you told the user you would do, flag or follow up on that hasn't happened. Also reminders in memory that are due now.
+- **Improvement loop.** If there is a chief-of-staff wiki, run the "Improvement loop" from the chief-of-staff skill: log this session's friction and corrections in `improvements.md`, judge trials that are due, and propose at most one fix.
 - **Project rules.** Anything the project's instructions (CLAUDE.md, AGENTS.md) require at the end of a piece of work that this session's work skipped, such as changelog fragments, docs or version bumps.
 
 ## 2. Report
