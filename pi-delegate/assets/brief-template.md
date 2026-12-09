@@ -32,6 +32,9 @@ instead of relaxing it.>
 - Tests: add or update tests that pin the new behaviour AND the preserved safety properties above.
   Do not delete or weaken existing assertions.
 - Gates, all passing: `<lint cmd>`, `<typecheck cmd>`, `<test cmd>`.
+- Checks the jail can't run, which the orchestrator runs instead: <each one, such as tests that need
+  an environment the jail doesn't mount, or starting the app; or "none". Fill this in before picking
+  pi: if the fix can only be proved by one of these, do the task yourself>.
 
 ## Final message
 Summarise: what changed (files), why, the gate results with counts, anything you were unsure of,
