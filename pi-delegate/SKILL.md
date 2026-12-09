@@ -217,6 +217,10 @@ The summary's `ERROR:` line says why. On `429 GoUsageLimitError` the OpenCode Go
 don't retry. Move the run to `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (Plus quota) if it suits the task, or tell the user
 when the window resets and ask.
 
+A Plus run that dies on a connect timeout (`UND_ERR_CONNECT_TIMEOUT`) is retried once by `run.sh` on
+the other Plus account, logged as `<log>-retry`, with a "Previous attempt" note added to the brief.
+Record the first run as `outcome=rerun cause=provider`. A second timeout exits 3.
+
 For a **bake off**, create one worktree per model (`<name>-glm`, `<name>-sol`, …), give each the
 same brief, launch all runs in the same turn, then compare the diffs side by side: correctness,
 whether each preserved the named safety properties, test quality, and cost.
