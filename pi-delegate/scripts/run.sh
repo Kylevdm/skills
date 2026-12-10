@@ -8,8 +8,10 @@
 # to the worktree's name; pass a log name when several runs share one worktree
 # (an implementation and its review, or parallel reviewers).
 # Exits non-zero when pi fails or the run ends on a provider error (pi itself
-# exits 0 on a 429 usage-limit error). A connect timeout on a ChatGPT Plus model
-# is retried once on the other Plus account, logged as <log>-retry.
+# exits 0 on a 429 usage-limit error). A connect timeout or a usage-limit error
+# on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry);
+# a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
+# has room (<log>-go), else exits naming both limits.
 # Long runs: launch this in the background and wait for it to exit.
 set -euo pipefail
 
@@ -65,20 +67,40 @@ last_stop=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "a
   | .message.stopReason] | last // "none"' "$LOG.pi.jsonl")
 if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   echo; echo "run.sh: run ended without a final answer (last stop: $last_stop)" >&2
-  # One transient connect timeout to api.openai.com is not worth a lost run:
-  # retry once on the other ChatGPT Plus account, telling the delegate the
-  # worktree may hold its partial first attempt. Record the first run as
-  # outcome=rerun cause=provider.
+  # A transient connect timeout or one account's usage limit is not worth a lost
+  # run: retry once on the other ChatGPT Plus account, telling the delegate the
+  # worktree may hold its partial first attempt. If that account is limited too,
+  # move to opencode-go/glm-5.3 while the Go window has room. Record each failed
+  # run as outcome=rerun cause=provider.
+  limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
   case "$MODEL" in openai/*) other=openai-plus2/${MODEL#openai/} ;;
     openai-plus2/*) other=openai/${MODEL#openai-plus2/} ;; *) other= ;; esac
-  if [ -n "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ] \
-      && grep -q UND_ERR_CONNECT_TIMEOUT "$LOG.pi.jsonl"; then
+  retry_brief=$BRIEF
+  if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
     retry_brief="$LOG.retry-brief.md"
     { cat "$BRIEF"; printf '\n\n## Previous attempt\n\n%s\n' \
-      "A previous run on this brief died on a network timeout. The worktree may hold its partial changes: check git status and git diff, keep what is sound, and finish the task."
+      "A previous run on this brief ended on a provider error (network timeout or usage limit). The worktree may hold its partial changes: check git status and git diff, keep what is sound, and finish the task."
     } >"$retry_brief"
-    echo "run.sh: connect timeout; retrying once on $other (log ${LOG##*/}-retry)" >&2
-    PI_DELEGATE_RETRIED=1 exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
+  fi
+  if [ -n "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ] \
+      && { [ -n "$limited" ] || grep -q UND_ERR_CONNECT_TIMEOUT "$LOG.pi.jsonl"; }; then
+    echo "run.sh: ${limited:+usage limit}${limited:-connect timeout}; retrying once on $other (log ${LOG##*/}-retry)" >&2
+    PI_DELEGATE_RETRIED=plus exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
+  fi
+  if [ -n "$other" ] && [ "${PI_DELEGATE_RETRIED:-}" = plus ] && [ -n "$limited" ]; then
+    # Both Plus accounts are limited. Go is the summed, scarce allowance: move
+    # only while the last 5 hours stay under 15% (cap 20%) and the month is
+    # within its pace budget (bench.sh --window).
+    window=$("$(dirname "$0")/bench.sh" --window 2>/dev/null || true)
+    five=$(sed -n 's/^last 5 h *\([0-9.]*\)%.*/\1/p' <<<"$window")
+    month=$(sed -n 's/^this month *\([0-9.]*\)%.*/\1/p' <<<"$window")
+    pace=$(sed -n 's/.*pace budget to now \([0-9.]*\)%.*/\1/p' <<<"$window")
+    if [ -n "$five" ] && [ -n "$month" ] && [ -n "$pace" ] \
+        && awk -v f="$five" -v m="$month" -v p="$pace" 'BEGIN { exit !(f < 15 && m < p) }'; then
+      echo "run.sh: both Plus accounts at their usage limit; moving to opencode-go/glm-5.3 (log ${LOG##*/}-go)" >&2
+      PI_DELEGATE_RETRIED=go exec "$0" "$WT" opencode-go/glm-5.3 "$retry_brief" "${LOG##*/}-go"
+    fi
+    echo "run.sh: both Plus accounts at their usage limit and the Go window has no room (5 h ${five:-?}%, month ${month:-?}% of pace ${pace:-?}%); wait or ask the user" >&2
   fi
   exit 3
 fi
