@@ -9,7 +9,8 @@
 # (an implementation and its review, or parallel reviewers).
 # Exits non-zero when pi fails or the run ends on a provider error (pi itself
 # exits 0 on a 429 usage-limit error). A connect timeout or a usage-limit error
-# on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry);
+# on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry;
+# paused while only openai is in use, 2026-12-10);
 # a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
 # has room (<log>-go), else exits naming both limits.
 # Long runs: launch this in the background and wait for it to exit.
@@ -24,6 +25,7 @@ case "$MODEL" in
   openai/gpt-6-sol|openai-*/gpt-6-sol) echo "run.sh: gpt-6-sol is never used for delegation (any ChatGPT account)" >&2; exit 2 ;;
   opencode-go/*-contributor) echo "run.sh: ${MODEL#opencode-go/} trains on prompts and completions (Go contributor terms); never send it a brief" >&2; exit 2 ;;
   deepseek/*) echo "run.sh: direct deepseek/* spends paid credits; use opencode-go/* unless the user asked" >&2; exit 2 ;;
+  openai-plus2/*) echo "run.sh: the second Plus account is paused until the user says so (2026-12-10); use openai/${MODEL#openai-plus2/}" >&2; exit 2 ;;
   opencode-go/*)
     # A $15-limit Go model burns the shared allowance four times faster than a
     # $60 one. Set PI_DELEGATE_ALLOW_LOW_LIMIT=1 when the user asked for it.
@@ -73,8 +75,8 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   # move to opencode-go/glm-5.3 while the Go window has room. Record each failed
   # run as outcome=rerun cause=provider.
   limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
-  case "$MODEL" in openai/*) other=openai-plus2/${MODEL#openai/} ;;
-    openai-plus2/*) other=openai/${MODEL#openai-plus2/} ;; *) other= ;; esac
+  # Only openai is in use (user, 2026-12-10): no Plus retry.
+  case "$MODEL" in openai/*|openai-plus2/*) other= ;; *) other= ;; esac
   retry_brief=$BRIEF
   if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
     retry_brief="$LOG.retry-brief.md"
@@ -87,8 +89,12 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     echo "run.sh: ${limited:+usage limit}${limited:-connect timeout}; retrying once on $other (log ${LOG##*/}-retry)" >&2
     PI_DELEGATE_RETRIED=plus exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
   fi
-  if [ -n "$other" ] && [ "${PI_DELEGATE_RETRIED:-}" = plus ] && [ -n "$limited" ]; then
-    # Both Plus accounts are limited. Go is the summed, scarce allowance: move
+  plus=; case "$MODEL" in openai/*|openai-plus2/*) plus=1 ;; esac
+  # Trial (user, 2026-12-10): with the other account paused there is no Plus
+  # retry, so a limited Plus run goes straight to the Go check below.
+  if [ -n "$plus" ] && [ -n "$limited" ] && {
+      [ "${PI_DELEGATE_RETRIED:-}" = plus ] || { [ -z "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ]; }; }; then
+    # Every usable Plus account is limited. Go is the summed, scarce allowance: move
     # only while the last 5 hours stay under 15% (cap 20%) and the month is
     # within its pace budget (bench.sh --window).
     window=$("$(dirname "$0")/bench.sh" --window 2>/dev/null || true)
@@ -97,10 +103,10 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     pace=$(sed -n 's/.*pace budget to now \([0-9.]*\)%.*/\1/p' <<<"$window")
     if [ -n "$five" ] && [ -n "$month" ] && [ -n "$pace" ] \
         && awk -v f="$five" -v m="$month" -v p="$pace" 'BEGIN { exit !(f < 15 && m < p) }'; then
-      echo "run.sh: both Plus accounts at their usage limit; moving to opencode-go/glm-5.3 (log ${LOG##*/}-go)" >&2
+      echo "run.sh: every usable Plus account at its usage limit; moving to opencode-go/glm-5.3 (log ${LOG##*/}-go)" >&2
       PI_DELEGATE_RETRIED=go exec "$0" "$WT" opencode-go/glm-5.3 "$retry_brief" "${LOG##*/}-go"
     fi
-    echo "run.sh: both Plus accounts at their usage limit and the Go window has no room (5 h ${five:-?}%, month ${month:-?}% of pace ${pace:-?}%); wait or ask the user" >&2
+    echo "run.sh: every usable Plus account at its usage limit and the Go window has no room (5 h ${five:-?}%, month ${month:-?}% of pace ${pace:-?}%); wait or ask the user" >&2
   fi
   exit 3
 fi
