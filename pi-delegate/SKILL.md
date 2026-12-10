@@ -10,6 +10,9 @@ DeepSeek accounts. You orchestrate: plan, brief, review every diff, run the gate
 PRs. Delegation exists to save Claude usage **without lowering quality**, so the review half is
 never delegated away; a model grading its own work misses its own mistakes.
 
+Paths under `scripts/`, `assets/` and `references/` are relative to this skill's base directory,
+wherever the checkout lives.
+
 Do the work yourself when briefing costs about as much as doing it, when it needs this
 conversation's context, or when it is security-critical.
 
@@ -198,7 +201,7 @@ user in the report that the list was lifted and has been restored.
 ### 3. Run
 
 ```sh
-~/skills/pi-delegate/scripts/run.sh <worktree> <provider/model> <brief-file> [log-name]
+scripts/run.sh <worktree> <provider/model> <brief-file> [log-name]
 ```
 
 It wraps `pi-jail <worktree> -p --mode json --no-session -na --model <model> "<brief>" </dev/null`,

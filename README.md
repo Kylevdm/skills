@@ -49,7 +49,8 @@ once per machine. It copies rather than links, because the jail hides `$HOME`.
 ## Installing
 
 Symlink a skill into your Claude Code skills directory, so edits here are live
-without a copy step:
+without a copy step. The checkout can live anywhere; skills find their scripts
+relative to their own directory.
 
 ```sh
 git clone git@github.com:Kylevdm/skills.git ~/skills
