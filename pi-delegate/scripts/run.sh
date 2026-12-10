@@ -89,8 +89,12 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     echo "run.sh: ${limited:+usage limit}${limited:-connect timeout}; retrying once on $other (log ${LOG##*/}-retry)" >&2
     PI_DELEGATE_RETRIED=plus exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
   fi
-  if [ -n "$other" ] && [ "${PI_DELEGATE_RETRIED:-}" = plus ] && [ -n "$limited" ]; then
-    # Both Plus accounts are limited. Go is the summed, scarce allowance: move
+  plus=; case "$MODEL" in openai/*|openai-plus2/*) plus=1 ;; esac
+  # Trial (user, 2026-12-10): with the other account paused there is no Plus
+  # retry, so a limited Plus run goes straight to the Go check below.
+  if [ -n "$plus" ] && [ -n "$limited" ] && {
+      [ "${PI_DELEGATE_RETRIED:-}" = plus ] || { [ -z "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ]; }; }; then
+    # Every usable Plus account is limited. Go is the summed, scarce allowance: move
     # only while the last 5 hours stay under 15% (cap 20%) and the month is
     # within its pace budget (bench.sh --window).
     window=$("$(dirname "$0")/bench.sh" --window 2>/dev/null || true)
@@ -99,10 +103,10 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     pace=$(sed -n 's/.*pace budget to now \([0-9.]*\)%.*/\1/p' <<<"$window")
     if [ -n "$five" ] && [ -n "$month" ] && [ -n "$pace" ] \
         && awk -v f="$five" -v m="$month" -v p="$pace" 'BEGIN { exit !(f < 15 && m < p) }'; then
-      echo "run.sh: both Plus accounts at their usage limit; moving to opencode-go/glm-5.3 (log ${LOG##*/}-go)" >&2
+      echo "run.sh: every usable Plus account at its usage limit; moving to opencode-go/glm-5.3 (log ${LOG##*/}-go)" >&2
       PI_DELEGATE_RETRIED=go exec "$0" "$WT" opencode-go/glm-5.3 "$retry_brief" "${LOG##*/}-go"
     fi
-    echo "run.sh: both Plus accounts at their usage limit and the Go window has no room (5 h ${five:-?}%, month ${month:-?}% of pace ${pace:-?}%); wait or ask the user" >&2
+    echo "run.sh: every usable Plus account at its usage limit and the Go window has no room (5 h ${five:-?}%, month ${month:-?}% of pace ${pace:-?}%); wait or ask the user" >&2
   fi
   exit 3
 fi

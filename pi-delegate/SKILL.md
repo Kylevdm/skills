@@ -73,7 +73,7 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   to the other account before falling back to Go or waiting. **`openai-plus2` is paused**
   (from the user, 2026-12-10: use only one GPT account until they say so; later that evening they
   confirmed `openai` is the one to use): every run goes on `openai`; `run.sh` refuses
-  `openai-plus2/*` and gives no Plus retry. `openai-plus2` comes from the
+  `openai-plus2/*` and gives no Plus retry; a usage limit goes straight to the glm-5.3 Go check (trial from 2026-12-10). `openai-plus2` comes from the
   pi-codex-accounts extension (`~/.pi/agent/codex-accounts.json`), which copies the model list
   compiled into pi, so a model new to `openai` reaches `openai-plus2` only with a pi release
   (`pi update self`); until then pi runs it there as a custom model id, with a harmless warning. The
