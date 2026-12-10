@@ -10,7 +10,8 @@ brief, independently, with you as **chair**. Seats find; a verifier checks every
 code; you rule and put anything that changes scope or an owner decision to the owner. Code diffs are
 not council work: they go through pi-delegate's review route.
 
-Seats run through `pi-jail` with pi-delegate's scripts (`~/skills/pi-delegate/scripts/`). Its safety
+Seats run through `pi-jail` with pi-delegate's scripts, in `../pi-delegate/scripts/` from this skill's base
+directory (the two skills are installed side by side). Its safety
 rules apply in full; read its "Safety: don't weaken" section if you haven't this session.
 
 ## 1. Stage
