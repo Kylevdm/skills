@@ -10,7 +10,7 @@
 # Exits non-zero when pi fails or the run ends on a provider error (pi itself
 # exits 0 on a 429 usage-limit error). A connect timeout or a usage-limit error
 # on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry;
-# paused while the second account is off, 2026-12-10);
+# paused while only openai-plus2 is in use, 2026-12-10);
 # a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
 # has room (<log>-go), else exits naming both limits.
 # Long runs: launch this in the background and wait for it to exit.
@@ -25,7 +25,7 @@ case "$MODEL" in
   openai/gpt-6-sol|openai-*/gpt-6-sol) echo "run.sh: gpt-6-sol is never used for delegation (any ChatGPT account)" >&2; exit 2 ;;
   opencode-go/*-contributor) echo "run.sh: ${MODEL#opencode-go/} trains on prompts and completions (Go contributor terms); never send it a brief" >&2; exit 2 ;;
   deepseek/*) echo "run.sh: direct deepseek/* spends paid credits; use opencode-go/* unless the user asked" >&2; exit 2 ;;
-  openai-plus2/*) echo "run.sh: the second Plus account is paused until the user says so (2026-12-10); use openai/${MODEL#openai-plus2/}" >&2; exit 2 ;;
+  openai/*) echo "run.sh: the openai account is paused until the user says so (2026-12-10); use openai-plus2/${MODEL#openai/}" >&2; exit 2 ;;
   opencode-go/*)
     # A $15-limit Go model burns the shared allowance four times faster than a
     # $60 one. Set PI_DELEGATE_ALLOW_LOW_LIMIT=1 when the user asked for it.
@@ -75,9 +75,8 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   # move to opencode-go/glm-5.3 while the Go window has room. Record each failed
   # run as outcome=rerun cause=provider.
   limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
-  # The second account is paused (user, 2026-12-10): no Plus retry on it.
-  case "$MODEL" in openai/*) other= ;;
-    openai-plus2/*) other=openai/${MODEL#openai-plus2/} ;; *) other= ;; esac
+  # Only openai-plus2 is in use (user, 2026-12-10): no Plus retry.
+  case "$MODEL" in openai/*|openai-plus2/*) other= ;; *) other= ;; esac
   retry_brief=$BRIEF
   if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
     retry_brief="$LOG.retry-brief.md"
