@@ -9,7 +9,8 @@
 # (an implementation and its review, or parallel reviewers).
 # Exits non-zero when pi fails or the run ends on a provider error (pi itself
 # exits 0 on a 429 usage-limit error). A connect timeout or a usage-limit error
-# on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry);
+# on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry;
+# the second account takes only gpt-6.2-sol);
 # a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
 # has room (<log>-go), else exits naming both limits.
 # Long runs: launch this in the background and wait for it to exit.
@@ -24,6 +25,8 @@ case "$MODEL" in
   openai/gpt-6-sol|openai-*/gpt-6-sol) echo "run.sh: gpt-6-sol is never used for delegation (any ChatGPT account)" >&2; exit 2 ;;
   opencode-go/*-contributor) echo "run.sh: ${MODEL#opencode-go/} trains on prompts and completions (Go contributor terms); never send it a brief" >&2; exit 2 ;;
   deepseek/*) echo "run.sh: direct deepseek/* spends paid credits; use opencode-go/* unless the user asked" >&2; exit 2 ;;
+  openai-plus2/gpt-6.2-sol) ;;
+  openai-plus2/*) echo "run.sh: the second Plus account runs only gpt-6.2-sol (user, 2026-12-10); use openai/${MODEL#openai-plus2/}" >&2; exit 2 ;;
   opencode-go/*)
     # A $15-limit Go model burns the shared allowance four times faster than a
     # $60 one. Set PI_DELEGATE_ALLOW_LOW_LIMIT=1 when the user asked for it.
@@ -73,7 +76,8 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   # move to opencode-go/glm-5.3 while the Go window has room. Record each failed
   # run as outcome=rerun cause=provider.
   limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
-  case "$MODEL" in openai/*) other=openai-plus2/${MODEL#openai/} ;;
+  # The second account runs only sol, so a limited astra or luna run has no Plus retry.
+  case "$MODEL" in openai/gpt-6.2-sol) other=openai-plus2/gpt-6.2-sol ;; openai/*) other= ;;
     openai-plus2/*) other=openai/${MODEL#openai-plus2/} ;; *) other= ;; esac
   retry_brief=$BRIEF
   if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
