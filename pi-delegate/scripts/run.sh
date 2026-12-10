@@ -8,7 +8,8 @@
 # to the worktree's name; pass a log name when several runs share one worktree
 # (an implementation and its review, or parallel reviewers).
 # Exits non-zero when pi fails or the run ends on a provider error (pi itself
-# exits 0 on a 429 usage-limit error).
+# exits 0 on a 429 usage-limit error). A connect timeout on a ChatGPT Plus model
+# is retried once on the other Plus account, logged as <log>-retry.
 # Long runs: launch this in the background and wait for it to exit.
 set -euo pipefail
 
@@ -64,5 +65,20 @@ last_stop=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "a
   | .message.stopReason] | last // "none"' "$LOG.pi.jsonl")
 if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   echo; echo "run.sh: run ended without a final answer (last stop: $last_stop)" >&2
+  # One transient connect timeout to api.openai.com is not worth a lost run:
+  # retry once on the other ChatGPT Plus account, telling the delegate the
+  # worktree may hold its partial first attempt. Record the first run as
+  # outcome=rerun cause=provider.
+  case "$MODEL" in openai/*) other=openai-plus2/${MODEL#openai/} ;;
+    openai-plus2/*) other=openai/${MODEL#openai-plus2/} ;; *) other= ;; esac
+  if [ -n "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ] \
+      && grep -q UND_ERR_CONNECT_TIMEOUT "$LOG.pi.jsonl"; then
+    retry_brief="$LOG.retry-brief.md"
+    { cat "$BRIEF"; printf '\n\n## Previous attempt\n\n%s\n' \
+      "A previous run on this brief died on a network timeout. The worktree may hold its partial changes: check git status and git diff, keep what is sound, and finish the task."
+    } >"$retry_brief"
+    echo "run.sh: connect timeout; retrying once on $other (log ${LOG##*/}-retry)" >&2
+    PI_DELEGATE_RETRIED=1 exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
+  fi
   exit 3
 fi
