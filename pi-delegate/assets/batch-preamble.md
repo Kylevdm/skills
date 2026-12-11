@@ -13,6 +13,9 @@ ticket doesn't ask for; don't touch unrelated code or other tickets' scope.
 Red-green-refactor, one behaviour at a time: write a failing test that pins external behaviour
 (<public entry points>, never private helpers), make it pass with the minimum code, refactor,
 repeat. Tests live <where>.
+Prove an absence (no call, no write, no request) with a recorder: record each call, then assert
+the record is empty. Code that catches exceptions swallows an assertion raised from a fake, so a
+raising stub passes on a wrong build.
 
 ## Gates (all must be green before you finish)
     <lint cmd>
