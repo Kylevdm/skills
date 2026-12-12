@@ -28,7 +28,11 @@ The roster, the accounts and the allowance rules live in `pi-delegate`'s Roster.
 memory. Before launching:
 
 - Go runs: `scripts/bench.sh --window` and pace by the month.
-- Plus runs: `quota-axi --provider codex --no-credential-refresh --full --max-age 5m`.
+- Plus runs while `openai-plus2` is paused: `CODEX_HOME=~/.codex quota-axi --provider codex
+  --profile-only --no-credential-refresh --json`. It reads the `openai` account alone; trust the
+  figures only when `state.status` is `fresh`. The paused account stays set up.
+- Plus runs once both accounts are in use again: `quota-axi --provider codex
+  --no-credential-refresh --full --max-age 5m`, which reads every stored account.
 - Spread a batch across accounts before starting, so no allowance runs out mid-batch.
 - A free-tier model only gets a brief that passes `public-scrub`.
 
