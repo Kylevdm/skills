@@ -98,13 +98,47 @@ class PipeGuardTest(unittest.TestCase):
             'python - -m pytest | cat',
             './scripts/run.sh | cat',
             'set -o pipefail; pytest | tail',
-            'set -euo pipefail\npytest | tail',
-            'set -e -o pipefail; pytest | tail',
+            'set -uo pipefail\npytest | tail',
+            'set -u -o pipefail; pytest | tail',
             'set -o pipefail && mypy | cat',
             'pytest | cat; echo $PIPESTATUS',
             'pytest | cat; code=${PIPESTATUS[0]}',
             'pytest | cat; echo "${PIPESTATUS[@]}"',
             "pytest | cat; echo 'reserved'\"${PIPESTATUS[0]}\"",
+        ]], 0)
+
+    def test_denied_errexit(self):
+        for command in ['set -e; make; git push',
+                        'set -euo pipefail\npytest | tail',
+                        'set -e -o pipefail; pytest | tail',
+                        'set -o errexit; make',
+                        'cd x && set -eu && make',
+                        '(set -e; make; git push)',
+                        'if true; then set -e; fi; make']:
+            with self.subTest(command=command):
+                result = self.run_hook(json.dumps({'tool_name': 'Bash', 'tool_input': {'command': command}}))
+                self.assertEqual((result.returncode, result.stdout), (2, ''))
+                self.assertTrue(result.stderr.startswith('set -e is ignored here'), result.stderr)
+
+    def test_reports_both_problems(self):
+        result = self.run_hook(json.dumps({'tool_name': 'Bash',
+                                           'tool_input': {'command': 'set -e; pytest | tail'}}))
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual([line.split()[0] for line in result.stderr.splitlines()], ['pytest', 'set'])
+
+    def test_allowed_errexit(self):
+        self.check_commands([(command, '') for command in [
+            "bash -e -o pipefail <<'X'\nmake\ngit push\nX",
+            "bash <<'X'\nset -e\nmake\nX",
+            "cat > run.sh <<'X'\nset -euo pipefail\nX",
+            "bash -c 'set -e; make'",
+            "ssh host 'set -e; make'",
+            'git commit -m "explain set -e"',
+            'grep -n "set -e" run.sh',
+            'echo set -e',
+            'set +e; make',
+            'set -- -e; make',
+            'set -x; make',
         ]], 0)
 
     def test_fail_open(self):
