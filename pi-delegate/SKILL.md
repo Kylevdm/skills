@@ -362,12 +362,14 @@ trial (`PROVISIONAL_MODELS` in bench.sh) also get their smaller cells in
   `jail/install.sh` copies them into place on a new machine (it needs `bwrap` and pi in
   `~/.pi/agent/bin`). Change them here and reinstall, so every machine runs the same guards. If
   `pi-jail` is missing, install it before delegating; never fall back to bare `pi`.
+- After changing `pi-jail`, run `jail/test-pi-jail.sh`. It starts the jail without pi and fails if a
+  host socket in `/run` is visible; exit 2 means it couldn't tell.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.
 - pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,
-  `~/.codex` and the main checkout; makes `.env*` unreadable and the git dir read-only (no commits);
-  mounts pi's own extensions and settings read-only; clears the environment; leaves the network on
-  for the model providers.
+  `~/.codex`, the main checkout and the host sockets in `/run` (Docker, D-Bus); makes `.env*`
+  unreadable and the git dir read-only (no commits); mounts pi's own extensions and settings
+  read-only; clears the environment; leaves the network on for the model providers.
 - Protected paths in `~/.config/pi-jail/protect/<repo-name>` are enforced twice: read-only mounts
   in pi-jail and `~/.pi/agent/extensions/protected-paths.ts`.
 - `~/.pi/agent/extensions/command-gate.ts` blocks git publish/commit, `gh`, curl/wget/ssh, package

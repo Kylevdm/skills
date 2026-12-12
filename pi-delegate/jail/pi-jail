@@ -10,6 +10,8 @@
 #   - .env* files (except *.example) are unreadable; paths listed in
 #     ~/.config/pi-jail/protect/<repo-name> (one per line, relative to the repo
 #     root) are read-only. The protected-paths pi extension reads the same list.
+#   - /run is empty apart from the DNS resolver file: no Docker, D-Bus or other
+#     host sockets.
 #   - Environment is cleared; no SSH agent, tokens or keyring.
 #   - pi's own extensions/settings are read-only so a run can't disable its guards.
 # Network stays on: pi needs its model providers.
@@ -36,7 +38,7 @@ args=(
   --die-with-parent --unshare-pid --unshare-ipc --unshare-uts --new-session
   --ro-bind / /
   --dev /dev --proc /proc
-  --tmpfs /tmp --tmpfs /var/tmp --tmpfs /run/user --tmpfs /home
+  --tmpfs /tmp --tmpfs /var/tmp --tmpfs /run --tmpfs /home
   --bind "$AGENT" "$AGENT"
   --ro-bind "$AGENT/bin" "$AGENT/bin"
   --ro-bind "$AGENT/install" "$AGENT/install"
@@ -46,6 +48,11 @@ args=(
   --bind "$WT" "$WT"
   --ro-bind "$GITCONFIG" /tmp/gitconfig
 )
+# /run holds host control sockets (Docker, system D-Bus, ...); a read-only mount
+# doesn't stop a process connecting to one, so all of /run is hidden. Only the
+# DNS resolver file comes back, when /etc/resolv.conf links into /run.
+RESOLV=$(readlink -f /etc/resolv.conf || true)
+case "$RESOLV" in /run/*) [ -f "$RESOLV" ] && args+=(--ro-bind "$RESOLV" "$RESOLV") ;; esac
 PATH_IN="$NODE_BIN"
 # ms-playwright: browser binaries for UI render tests (read-only; owner-approved 2026-12-04).
 for d in "$HOME/.nvm" "$HOME/.bun" "$HOME/.config/pi-jail" "$HOME/.cache/ms-playwright"; do
