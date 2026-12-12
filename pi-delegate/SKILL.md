@@ -362,6 +362,8 @@ trial (`PROVISIONAL_MODELS` in bench.sh) also get their smaller cells in
   `jail/install.sh` copies them into place on a new machine (it needs `bwrap` and pi in
   `~/.pi/agent/bin`). Change them here and reinstall, so every machine runs the same guards. If
   `pi-jail` is missing, install it before delegating; never fall back to bare `pi`.
+- After changing `pi-jail`, run `jail/test-pi-jail.sh`. It starts the jail without pi and fails if a
+  host socket in `/run` is visible; exit 2 means it couldn't tell.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.
 - pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,
