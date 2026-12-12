@@ -103,6 +103,15 @@ cannot keep up with the code.
 Memory (`~/.claude/.../memory/`) keeps a one-line pointer to the wiki plus owner preferences
 that apply across every session; the detail lives in the wiki.
 
+### Check "next" against the destination
+
+Before a handoff or an answer names what is next, check it against the destination: the
+Destination of the governing Wayfinder map (the open `wayfinder:map` issue for the release
+being worked toward) and the release milestones. Say whether "next" is on that route. Work on no
+milestone, such as a refactor or a tidy-up, is off-route: name it as off-route and leave the
+choice to the owner. If the map's Destination no longer matches the owner's latest rulings,
+flag that too.
+
 ## Skills
 
 The wiki's skills catalogue lists every skill on the machine by task, including ones that are off
