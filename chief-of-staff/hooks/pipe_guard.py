@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Catch shell pipelines that can mask a failed check or skill run.
+"""Catch shell commands that can hide a failure from Claude.
+
+Two cases: a pipeline that masks a failed check or skill run, and a reliance on
+set -e, which Claude's Bash tool ignores. Both are fine inside a script that the
+command hands to its own bash.
 
 This is a quality check, not a shell interpreter. Command substitutions and
 bash -c strings are not inspected for commands; set state is tracked lexically.
@@ -19,6 +23,8 @@ PYTHON = re.compile(r'python(?:3(?:\.[0-9]+)?)?')
 CHECKS = {'pytest', 'mypy', 'ruff'}
 SCRIPTS = CHECKS | {'bump-version.sh'}
 MODULES = CHECKS | {'unittest'}
+ERREXIT = ("set -e is ignored here, so later commands run after a failure; chain with &&, "
+           "or use bash -e -o pipefail <<'X' ... X.")
 CLOSERS = {'{': '}', 'if': 'fi', 'while': 'done', 'until': 'done'}
 WRAPPERS = {
     'env': {'-u', '-C', '--unset', '--chdir', '-S', '--split-string'},
@@ -30,6 +36,7 @@ WRAPPERS = {
 
 
 def check(text):
+    """Return one message for each way the command can hide a failure."""
     i, reads_status = 0, False
 
     def word(delimiter=False):
@@ -131,7 +138,7 @@ def check(text):
         if nested or docs:
             raise ValueError('unclosed substitution or heredoc')
 
-    pipefail, denied, argv = False, None, []
+    pipefail, errexit, denied, argv = False, False, None, []
     # A compound stage can contain several pipelines of its own.
     frames = [['', None, None]]  # closer, guarded command in stage, guarded command in group
     for kind, token in scan():
@@ -153,8 +160,10 @@ def check(text):
                 for flag in flags:
                     if not re.fullmatch(r'[-+][a-zA-Z]+', flag):
                         break
-                    if flag.endswith('o') and next(flags, None) == 'pipefail':
+                    option = next(flags, None) if flag.endswith('o') else None
+                    if option == 'pipefail':
                         pipefail = flag.startswith('-')
+                    errexit |= flag.startswith('-') and ('e' in flag or option == 'errexit')
             frame[1] = frame[1] or guarded(argv)
             argv.clear()
         frame[2] = frame[2] or frame[1]
@@ -164,7 +173,12 @@ def check(text):
         elif token in ('|', '|&') and frame[1] and not pipefail:
             denied = denied or frame[1]
         frame[1] = None
-    return None if reads_status else denied
+    messages = []
+    if denied and not reads_status:
+        messages.append(f'{denied} can fail unnoticed in a pipeline; put set -o pipefail; first.')
+    if errexit:
+        messages.append(ERREXIT)
+    return messages
 
 
 def options(argv, i, takes_value, stop=''):
@@ -217,8 +231,8 @@ def main():
         event = json.load(sys.stdin)
         if event.get('tool_name') == 'Bash':
             command = event['tool_input']['command']
-            if isinstance(command, str) and (name := check(command)):
-                print(f'{name} can fail unnoticed in a pipeline; put set -o pipefail; first.', file=sys.stderr)
+            if isinstance(command, str) and (messages := check(command)):
+                print('\n'.join(messages), file=sys.stderr)
                 return 2
     except Exception:
         pass  # Malformed input must not block a tool call.
