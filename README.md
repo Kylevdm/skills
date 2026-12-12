@@ -46,6 +46,37 @@ The jail itself (`pi-jail`, pi's guard extensions and per-repo protect lists)
 lives in [pi-delegate/jail/](pi-delegate/jail/); run `pi-delegate/jail/install.sh`
 once per machine. It copies rather than links, because the jail hides `$HOME`.
 
+## gate-run
+
+Run a project's lint, type and test gates on a worktree in a Haiku subagent, judged by exit code
+only. See [gate-run/SKILL.md](gate-run/SKILL.md).
+
+## public-scrub
+
+Before anything goes to a public repo or a free-tier model, sweep it for household and
+identifying details and replace them with placeholders. See
+[public-scrub/SKILL.md](public-scrub/SKILL.md).
+
+## release
+
+Cut a release in the project's order: bump commit, tag pushed before merge, every CI check read,
+stacked PRs retargeted, Release published. See [release/SKILL.md](release/SKILL.md).
+
+## review-delegated
+
+A fresh Opus session reviews a pi or Haiku diff before it merges, using mutation testing to show
+that each new test pins something. See [review-delegated/SKILL.md](review-delegated/SKILL.md).
+
+## route-work
+
+Pick the lane for a piece of work: the main session, a Haiku subagent, pi, or ask the owner. See
+[route-work/SKILL.md](route-work/SKILL.md).
+
+## show-preview
+
+Serve a page from a headless machine over Tailscale, send it to the owner, and stop the server
+afterwards. See [show-preview/SKILL.md](show-preview/SKILL.md).
+
 ## Installing
 
 Symlink a skill into your Claude Code skills directory, so edits here are live
