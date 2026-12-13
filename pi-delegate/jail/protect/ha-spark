@@ -22,3 +22,8 @@ custom_components/ha_spark/native_dated_write.py
 custom_components/ha_spark/native_handover.py
 custom_components/ha_spark/native_slots.py
 custom_components/ha_spark/native_clock.py
+# Owner, 2026-12-13: the integration's authority gate (CLAUDE.md protects it) and the 0.51.0 SoC source modules (#968 D13).
+custom_components/ha_spark/authority.py
+custom_components/ha_spark/native_soc.py
+custom_components/ha_spark/soc_trust.py
+custom_components/ha_spark/pack_trust.py
