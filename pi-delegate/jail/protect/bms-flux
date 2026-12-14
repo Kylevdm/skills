@@ -1,0 +1,7 @@
+# bms-flux: paths pi delegates must not edit (owner, 2026-12-13).
+# ADR-0001: the bridge passively sniffs the RS485 bus and never transmits.
+bms_flux/transport.py
+bms_flux/protocol/
+docs/adr/0001-passive-sniff-never-transmit.md
+# Release notes are folded by Claude at release time.
+bms_flux_addon/CHANGELOG.md
