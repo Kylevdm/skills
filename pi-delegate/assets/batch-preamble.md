@@ -16,6 +16,8 @@ repeat. Tests live <where>.
 Prove an absence (no call, no write, no request) with a recorder: record each call, then assert
 the record is empty. Code that catches exceptions swallows an assertion raised from a fake, so a
 raising stub passes on a wrong build.
+A test that injects a live reading sets the same value at its source too (the fake device's
+register, the fake state), so a scheduled poll re-reads what the test meant rather than a default.
 
 ## Gates (all must be green before you finish)
     <lint cmd>
@@ -24,6 +26,8 @@ raising stub passes on a wrong build.
 <Any golden/baseline test that must stay green UNCHANGED.> Do not edit existing tests' expected
 values to make them pass; if an existing test genuinely contradicts the ticket, stop and explain in
 your final message instead.
+Leave the worktree holding only your change: delete any temp folder you created in it (such as a
+pytest `--basetemp`) before you finish.
 
 ## Never change (safety; the reviewer will probe each)
 <Every guard, fail-closed path and invariant the spec's tickets sit next to, with file:line and what
