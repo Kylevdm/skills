@@ -70,10 +70,10 @@ ticket goes near, scope. When the ticket touches a Never-change item or is large
 delegated read-only review ([../assets/review-brief-template.md](../assets/review-brief-template.md))
 on a different model from the one that wrote it, and verify its findings. Then:
 
-- **Passes:** record the outcome (SKILL.md, "Benchmark"), commit in the ticket worktree (`<type>(<area>): <summary> (#<N>)`), then merge into
-  the integration branch from its worktree: `git merge --no-ff <spec>-<N> -m "Merge #<N> into
-  <batch>"`. Run the gates on the integration worktree after each merge; a ticket that passes alone
-  can still conflict in behaviour with its neighbours.
+- **Passes:** record the outcome (SKILL.md, "Benchmark"), commit in the ticket worktree (`<type>(<area>): <summary> (#<N>)`), then land it with
+  `scripts/land.sh <worktree-dir>/<spec> <worktree-dir>/<spec>-<N> "Merge #<N> into <batch>" <gates>`.
+  It runs the gates before and after the merge and undoes a merge that fails them; a ticket that
+  passes alone can still conflict in behaviour with its neighbours. Don't merge by hand.
 - **Blocked or short:** if the delegate stopped on a real question, decide it (or ask the user if
   it is a product decision), then rerun in the same worktree with the partial work kept: write the
   ruling to a file headed `## CONTINUATION: <what changed>`, and build the brief with
