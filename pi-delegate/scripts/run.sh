@@ -25,7 +25,6 @@ case "$MODEL" in
   openai/gpt-6-sol|openai-*/gpt-6-sol) echo "run.sh: gpt-6-sol is never used for delegation (any ChatGPT account)" >&2; exit 2 ;;
   opencode-go/*-contributor) echo "run.sh: ${MODEL#opencode-go/} trains on prompts and completions (Go contributor terms); never send it a brief" >&2; exit 2 ;;
   deepseek/*) echo "run.sh: direct deepseek/* spends paid credits; use opencode-go/* unless the user asked" >&2; exit 2 ;;
-  openai-plus2/*) echo "run.sh: the second Plus account is paused until the user says so (2026-12-10); use openai/${MODEL#openai-plus2/}" >&2; exit 2 ;;
   opencode-go/*)
     # A $15-limit Go model burns the shared allowance four times faster than a
     # $60 one. Set PI_DELEGATE_ALLOW_LOW_LIMIT=1 when the user asked for it.
@@ -75,8 +74,8 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   # move to opencode-go/glm-5.3 while the Go window has room. Record each failed
   # run as outcome=rerun cause=provider.
   limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
-  # Only openai is in use (user, 2026-12-10): no Plus retry.
-  case "$MODEL" in openai/*|openai-plus2/*) other= ;; *) other= ;; esac
+  # Both Plus accounts are in use (user, 2026-12-18): a limited run retries once on the other.
+  case "$MODEL" in openai/*) other="openai-plus2/${MODEL#openai/}" ;; openai-plus2/*) other="openai/${MODEL#openai-plus2/}" ;; *) other= ;; esac
   retry_brief=$BRIEF
   if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
     retry_brief="$LOG.retry-brief.md"
@@ -90,8 +89,7 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     PI_DELEGATE_RETRIED=plus exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
   fi
   plus=; case "$MODEL" in openai/*|openai-plus2/*) plus=1 ;; esac
-  # Trial (user, 2026-12-10): with the other account paused there is no Plus
-  # retry, so a limited Plus run goes straight to the Go check below.
+  # A limited Plus run reaches the Go check after its retry on the other account.
   if [ -n "$plus" ] && [ -n "$limited" ] && {
       [ "${PI_DELEGATE_RETRIED:-}" = plus ] || { [ -z "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ]; }; }; then
     # Every usable Plus account is limited. Go is the summed, scarce allowance: move
