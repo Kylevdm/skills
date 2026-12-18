@@ -35,6 +35,9 @@ conversation's context, or when it is security-critical.
 | General fixes (default) | `opencode-go/glm-5.3` (Go, $200 promotion) |
 | Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (ChatGPT Plus quota, two accounts) |
 | Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/kimi-k3.1-pro` (Go, $60) |
+| Medium (M) features and fixes, low or medium risk | `opencode-go/deepseek-v4.1-flash` (Go, $100; from the user, 2026-12-18: 4 of 4 M features merged as delivered) |
+| Large (L) or complex tickets, not high risk | `openai/gpt-6.3-astra` or `openai-plus2/gpt-6.3-astra` as a scored trial (from the user, 2026-12-18); gpt-6.2-sol is the fallback |
+| High-risk or protect-listed tickets | gpt-6.2-sol, with an astra review |
 | Cheap sweeps and extra reviews | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | Throwaway prototypes | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 
