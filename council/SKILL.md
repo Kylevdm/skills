@@ -44,7 +44,7 @@ brief per seat exist.
 
 ## 2. Seat
 
-Three seats by default: `openai/gpt-6.2-astra` and `opencode-go/deepseek-v4.1-flash` always, plus a
+Three seats by default: `openai/gpt-6.3-astra` and `opencode-go/deepseek-v4.1-flash` always, plus a
 **rotating seat** among `openai/gpt-6.2-sol`, `opencode-go/glm-5.3` and `opencode-go/kimi-k3.1-pro`:
 the model with the fewest council records until each has 3, then the highest score, the lower
 median allowance breaking a tie within 0.05. `bench.sh --role review` shows records, score and

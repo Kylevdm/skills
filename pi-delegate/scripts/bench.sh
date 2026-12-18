@@ -44,7 +44,7 @@ OUTCOME_SCORE = {"merged": 1.0, "fixed-small": 0.7, "rerun": 0.3, "rejected": 0.
 BASELINE_WEIGHT = 3
 PRIOR_RUNS, PRIOR_SCORE = 2, 0.7
 MIN_PUBLIC_RUNS = 7
-PROVISIONAL_MODELS = {"opencode-go/glm-5.3"}  # trial models published below MIN_PUBLIC_RUNS
+PROVISIONAL_MODELS = {"opencode-go/glm-5.3", "openai/gpt-6.3-astra"}  # trial models published below MIN_PUBLIC_RUNS
 SIZES, RISKS = ("S", "M", "L"), ("low", "medium", "high")
 NOT_MODEL = {"provider", "brief", "setup"}
 
