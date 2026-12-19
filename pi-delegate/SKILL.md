@@ -58,6 +58,9 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
 - **Never** `openai/gpt-6-sol`, and no longer `openai/gpt-6.1-sol` or `openai/gpt-6-astra` (replaced
   by gpt-6.2-sol and gpt-6.2-astra on 2026-11-26), nor `openai/gpt-6.2-astra` (replaced by gpt-6.3-astra at the user's say-so, 2026-12-18). **Never** `opencode-go/glm-5.2`: retired, it returns 410 (since 2026-11-24). **Never** direct `deepseek/*` (paid credits; OpenCode Go serves the
   same models).
+  **Never** `opencode-go/deepseek-v4.1-flash-fast`: only a $20 monthly limit against $100 for
+  plain `deepseek-v4.1-flash` (from the user, 2026-12-19). Keep it out of `go-limits.tsv`, so
+  `run.sh` refuses it.
   **Never** a `*-contributor` Go model (Muse Spark and similar): its terms let the vendor train on
   every prompt and completion, so the brief and the code would leave your control.
 - **Avoid unless asked:** any Go model with a $15 monthly limit (see
