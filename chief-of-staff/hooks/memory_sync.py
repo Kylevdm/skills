@@ -7,6 +7,9 @@
 One sync: commit local notes, rebase on the remote, push. Anything unpushed is scanned for secrets
 first. A finding, a conflict or a network failure stops the sync and leaves every note on disk; the
 next start tries again and says why it failed. It never force-pushes or resolves a conflict.
+
+Start also warns when the skills checkout this hook lives in is off master or behind it, since every
+agent loads its skills from there. It only reports; it never switches or pulls.
 """
 
 import fcntl
@@ -18,6 +21,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(os.environ.get("AGENT_MEMORY_DIR", Path.home() / "agent-memory"))
+SKILLS = Path(os.environ.get("SKILLS_DIR", Path(__file__).resolve().parents[2]))
 BRANCH = "master"
 MAX_BYTES = 1_000_000
 SECRET = re.compile("|".join([
@@ -38,11 +42,11 @@ class Stop(Exception):
     """The sync cannot go on; the message is for Claude and the owner."""
 
 
-def git(*args, check=True, timeout=20):
+def git(*args, check=True, timeout=20, repo=REPO):
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_EDITOR="true", LC_ALL="C")
     for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
         env.pop(name, None)
-    result = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-C", str(REPO), *args],
+    result = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-C", str(repo), *args],
                             env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                             errors="replace", timeout=timeout)
     if check and result.returncode:
@@ -122,6 +126,22 @@ def run():
                 print(f"Shared memory updated from another machine: {', '.join(incoming[:5])}{more}.")
 
 
+def warn_stale_skills():
+    if not (SKILLS / ".git").exists():
+        return
+    try:
+        offline = git("fetch", "-q", "origin", BRANCH, check=False, timeout=10, repo=SKILLS).returncode
+        branch = git("branch", "--show-current", repo=SKILLS).stdout.strip() or "a detached commit"
+        behind = int(git("rev-list", "--count", f"HEAD..origin/{BRANCH}", repo=SKILLS).stdout)
+    except Exception as error:
+        print(f"The skills checkout {SKILLS} could not be checked ({type(error).__name__}).")
+        return
+    if branch != BRANCH or behind:
+        note = " as of the last fetch" if offline else ""
+        print(f"The skills checkout {SKILLS} is on {branch}, {behind} commits behind "
+              f"origin/{BRANCH}{note}, so skills may be out of date; tell the owner.")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["end"]:
         subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "start"],
@@ -129,5 +149,6 @@ if __name__ == "__main__":
                          stderr=subprocess.DEVNULL, start_new_session=True)
     elif sys.argv[1:] == ["start"]:
         run()
+        warn_stale_skills()
     else:
         sys.exit(1)  # not 2: a hook must never block a session

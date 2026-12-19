@@ -37,9 +37,10 @@ class MemorySyncTest(unittest.TestCase):
             git(path, "checkout", "-q", "-b", "master")
         return path
 
-    def sync(self, where, mode="start"):
+    def sync(self, where, mode="start", skills="nowhere"):
         result = subprocess.run([sys.executable, str(HOOK), mode], capture_output=True, text=True,
-                                env=dict(os.environ, AGENT_MEMORY_DIR=str(where)), timeout=60)
+                                env=dict(os.environ, AGENT_MEMORY_DIR=str(where),
+                                         SKILLS_DIR=str(self.root / skills)), timeout=60)
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         return result.stdout
 
@@ -144,6 +145,19 @@ class MemorySyncTest(unittest.TestCase):
         (self.a / "note.md").write_text("x\n")
         self.sync(self.a)
         self.assertFalse((self.a / "ran").exists())
+
+    def test_stale_skills_checkout_is_reported_and_left_alone(self):
+        skills = self.clone("skills")
+        self.assertEqual(self.sync(self.a, skills="skills"), "")
+        git(skills, "checkout", "-q", "-b", "side")
+        self.assertIn("is on side, 0 commits behind", self.sync(self.a, skills="skills"))
+        git(skills, "checkout", "-q", "master")
+        (self.a / "new.md").write_text("new\n")
+        self.sync(self.a)
+        self.assertIn("is on master, 1 commits behind", self.sync(self.a, skills="skills"))
+        self.assertFalse((skills / "new.md").exists())
+        os.rename(self.root / "remote.git", self.root / "gone.git")
+        self.assertIn("as of the last fetch", self.sync(self.root / "nowhere", skills="skills"))
 
 
 if __name__ == "__main__":
