@@ -15,7 +15,7 @@ MAX=$(( $(nproc) / 2 )); [ "$MAX" -ge 1 ] || MAX=1
 export PYTHONPATH=$PWD
 OUT=$(mktemp -d)
 
-"$PYTEST" --collect-only -q -p no:cacheprovider >"$OUT/collect" 2>&1 || {
+"$PYTEST" --collect-only -q -rs -p no:cacheprovider >"$OUT/collect" 2>&1 || {
   tail -20 "$OUT/collect"; echo "collection failed" >&2; exit 1; }
 
 # Consecutive files, cut into parts holding about the same number of tests.
@@ -38,6 +38,7 @@ for k in $(printf '%s\n' "${!pid[@]}" | sort -n); do
   echo "part $k exit $code: $(tail -1 "$OUT/log$k")"
   [ "$code" -eq 0 ] || { status=1; grep -E '^(FAILED|ERROR)' "$OUT/log$k" || tail -20 "$OUT/log$k"; }
 done
-echo "collection: $(tail -1 "$OUT/collect")"   # counts any files skipped at collection; no part runs those
+# Files skipped while collecting (a missing optional package) are in no part, so name them.
+grep '^SKIPPED' "$OUT/collect" || true
 echo "ran $(cat "$OUT/total") tests; logs in $OUT; overall exit $status"
 exit "$status"

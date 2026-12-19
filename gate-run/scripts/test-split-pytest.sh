@@ -11,6 +11,9 @@ done
 fail() { echo "FAIL: $1" >&2; exit 1; }
 "$S" "$D" "$PY" 3 >"$D/o" || fail "a passing suite must exit 0"
 [ "$(sort "$D/ran" | uniq -c | awk '$1 == 1' | wc -l)" -eq 5 ] || fail "each file must run exactly once"
+printf 'import pytest\npytest.importorskip("nothing_here")\n' >"$D/tests/test_skip.py"
+"$S" "$D" "$PY" 3 >"$D/o" || fail "a file skipped at collection must not fail the run"
+grep -q '^SKIPPED.*test_skip.py' "$D/o" || fail "a file skipped at collection must be named"
 echo 'def test_bad(): assert False' >"$D/tests/test_b2.py"
 if "$S" "$D" "$PY" 3 >"$D/o"; then fail "one failing part must fail the run"; fi
 grep -q 'FAILED tests/test_b2.py::test_bad' "$D/o" || fail "the failing test must be named"
