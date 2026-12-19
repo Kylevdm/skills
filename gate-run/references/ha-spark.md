@@ -6,8 +6,11 @@ the machine notes in private agent memory have them.
 ```bash
 cd "$WT" && PYTHONPATH="$WT" "$MAIN/.venv/bin/ruff" check .
 cd "$WT" && PYTHONPATH="$WT" "$MAIN/.venv/bin/mypy" ha_spark
-cd "$WT" && PYTHONPATH="$WT" "$MAIN/.venv/bin/pytest" -q
+<gate-run skill dir>/scripts/split-pytest.sh "$WT" "$MAIN/.venv/bin/pytest"
 ```
+
+The script runs the whole suite in parallel parts. Don't split it by hand: some tests fail when the
+file order changes or the temp path is long.
 
 The HA integration tests need Home Assistant, which neither the main venv nor pi-jail has. Run
 them from the separate HA venv beside the worktrees, without `-p no:logging` (the tests use
