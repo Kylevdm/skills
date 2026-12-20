@@ -82,14 +82,34 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   pi-codex-accounts extension (`~/.pi/agent/codex-accounts.json`), which copies the model list
   compiled into pi, so a model new to `openai` reaches `openai-plus2` only with a pi release
   (`pi update self`); until then pi runs it there as a custom model id, with a harmless warning. The
-  extension's `openai-codex-plus2` login is only for quota tools.
+  extension's `openai-codex-plus2` login is only for quota tools. Without it `quota-axi` silently
+  shows one account: say plus2's quota is unknown, and ask the user to log in to it in pi.
 - ChatGPT Plus offers gpt-6.2-sol, gpt-6.3-astra and gpt-6-luna (from the user, 2026-11-26; astra 6.3 from 2026-12-18). Older
   Plus models (gpt-6.1-sol, gpt-6-astra, gpt-6.2-astra, gpt-5.6-*) are off the roster. Plus is
-  flat-rate and the Go allowance is the scarce one, so prefer Plus wherever it suits the task. Its
-  per-model caps aren't published: back off only on a Plus rate-limit error or when the user says
-  the window is nearly full, not on usage figures alone.
+  flat-rate, but see the shared allowance below before preferring it to Go.
 - pi's default model is `openai/gpt-6.2-sol` (`~/.pi/agent/settings.json`, set 2026-11-29), but pass
   `--model` every time anyway.
+
+### The shared Plus allowance
+
+From December 2026 each Plus account has **one allowance for ChatGPT and Codex**, with a 5-hour and a
+weekly window; a run needs room in both, and the 5-hour reset doesn't refill the week
+([OpenAI help](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits)).
+The user's own chats draw on it too: higher reasoning, advanced models, Voice and images count;
+Instant text chats don't. So `bench.sh` can't see all Plus use; read it with `quota-axi`. Agreed
+with the user, 2026-12-20 (the 10-point threshold is a starting guess):
+
+- **Read the weekly window of each account before a batch.** When the share used is more than 10
+  points above the share of the week elapsed, put new work that isn't high risk on the other account
+  (within plus2's 50% rule), then on Go. A rate-limit error still moves a run at once.
+- **Compare Plus with Go instead of assuming Go is scarce.** While Go's month-to-date use is under its
+  pace budget, borderline medium/large tickets that aren't high risk go to glm-5.3 or
+  deepseek-v4.1-flash. High-risk and protect-listed tickets stay on gpt-6.2-sol with an astra review,
+  and wait for Plus if they must.
+- **Spend astra carefully.** gpt-6.3-astra's listed token rate is 4x gpt-6.2-sol's
+  ([pricing](https://learn.chatgpt.com/docs/pricing.md), read 2026-12-20). Keep it for reviews of
+  sol's work and the large-ticket trial, with sol as the fallback. Orchestrating from Codex uses the
+  same allowance.
 
 ### The Go allowance
 
@@ -152,8 +172,8 @@ Rules of thumb from past runs (ha-spark, October 2026):
 - gpt-6-astra first showed as a reviewer on #409 batch C: 3 real findings out of 3 in 2.5 minutes on
   Plus, two of which glm-5.2 missed on the same brief, including a mid-tick config save slipping
   past the stale-settings check. By 2026-10-25 it had 15 reviews and 86 real findings out of 93.
-- Plus was not the constraint: four gpt-6.1-sol runs plus one gpt-6-astra review used 38% of the
-  Plus 5-hour window. Spend Plus before Go, which is the summed, scarce allowance.
+- Four gpt-6.1-sol runs plus one gpt-6-astra review used 38% of the Plus 5-hour window, before
+  ChatGPT chats shared it.
 - Your own notes are part of the safety surface. A design instruction in a brief ("re-enter
   `context.planning()` after a save") caused a stale-config bypass that a reviewer then had to find.
   When notes prescribe how a fence is re-captured or skipped, list that as a rule for the reviewer.
