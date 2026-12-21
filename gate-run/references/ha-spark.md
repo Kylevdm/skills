@@ -17,8 +17,14 @@ them from the separate HA venv beside the worktrees, without `-p no:logging` (th
 `caplog`):
 
 ```bash
-cd "$WT" && PYTHONPATH="$WT" "<worktrees dir>/.venv-ha/bin/pytest" -q tests_ha
+<gate-run skill dir>/scripts/ha-venv.sh "$MAIN/.github/workflows/ci.yml" "<worktrees dir>/.venv-ha"
+cd "$WT" && PYTHONPATH="$WT" "<worktrees dir>/.venv-ha/bin/pytest" -q -n 6 tests_ha
+cd "$WT" && "<worktrees dir>/.venv-ha/bin/mypy" --config-file tests_ha/mypy.ini custom_components tests_ha
 ```
+
+`ha-venv.sh` builds the venv from the CI integration job's Python version and pins, and skips the
+build when they haven't changed (a first build takes a few minutes). Point it at the main
+checkout's `ci.yml`, not the worktree's, so an old release tag still gets today's pins.
 
 pi-jail can't run `python -m ha_spark*`, the full `-m ui` suite, the asset-manifest generator or
 `tests_ha`. Run those here and name them in pi briefs as checks done outside the jail.
