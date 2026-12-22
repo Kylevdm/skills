@@ -18,6 +18,9 @@ This skill has two sides. The orchestrator stages the review; the reviewer runs 
    Point to material rather than copying it.
 2. Start the session: `start_session`, context `"fresh"`, Opus, with the brief's path. A
    turn started by an event can only propose the card. Tell the owner it is waiting.
+   Where `start_session` isn't available, start a new Opus subagent instead (never a fork): its
+   prompt holds only the brief's path, so it starts as cold as a session would. Resume that same
+   subagent to re-check fixes.
 3. Act on the report: fixes go back through the lane that wrote the code, and a fix diff gets its
    own fresh review before merge. Done when the verdict is **ship** on the SHA that merges.
 
