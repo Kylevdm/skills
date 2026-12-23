@@ -27,7 +27,7 @@ to Haiku.
 The roster, the accounts and the allowance rules live in `pi-delegate`'s Roster. Use that, not
 memory. Before launching:
 
-- Go runs: `scripts/bench.sh --window` and pace by the month.
+- Go runs: pi-delegate's `scripts/bench.sh --window`, and pace by the month.
 - Plus runs (both accounts in use since 2026-12-18; keep `openai-plus2` at least 50 % free): `quota-axi --provider codex
   --no-credential-refresh --full --max-age 5m`, which reads every stored account. Check the weekly window, which
   the owner's own ChatGPT use shares, against the rules in `pi-delegate`'s "The shared Plus allowance".

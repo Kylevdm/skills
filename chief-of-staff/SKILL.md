@@ -39,7 +39,7 @@ subagents share), memory files, CONTEXT.md and ADRs.
 
 ## Strategic View
 
-As part of any and all work, FIRST consider how the environment the agents operate in might be improved. Agents thrive in the **pit of success**:
+While you work, notice where the environment the agents operate in could be improved. Agents thrive in the **pit of success**:
 
 - API's and functions which are extremely constrained and limited
 - Lint rules which force correctness

@@ -162,18 +162,17 @@ Go models, with verdicts: [references/go-models.md](references/go-models.md).
 Not for delegation: `jev-1.13` (OpenCode free tier). It is a judgment and classification model, not
 trained to generate text; a narrow classifier trial is parked in the skills repo's fog ledger.
 
-Rules of thumb from past runs (ha-spark, October 2026):
-- glm-5.2 on a large ticket can cost about $4, 7% of the month (#420, #422). For large tickets, use
-  gpt-6.2-sol on the flat-rate Plus quota and gpt-6.3-astra for its review.
-- For reviews, deepseek-v4.1-flash cost about a sixth of glm-5.2 on the same brief ($0.09 against
-  $0.56, #438), and a tenth of the allowance.
-- A glm-5.2 review of gpt-6.1-sol's work has found real bugs more than once (#421: four). glm-5.2 is
-  retired; glm-5.3 takes that extra-reviewer slot on large tickets while the Go window allows.
-- gpt-6-astra first showed as a reviewer on #409 batch C: 3 real findings out of 3 in 2.5 minutes on
-  Plus, two of which glm-5.2 missed on the same brief, including a mid-tick config save slipping
-  past the stale-settings check. By 2026-10-25 it had 15 reviews and 86 real findings out of 93.
-- Four gpt-6.1-sol runs plus one gpt-6-astra review used 38% of the Plus 5-hour window, before
-  ChatGPT chats shared it.
+Rules of thumb from past runs (ha-spark, October 2026; the models named in brackets are retired):
+- Large tickets go to gpt-6.2-sol on the flat-rate Plus quota, with gpt-6.3-astra reviewing: one
+  large Go implementation run [glm-5.2] cost about $4, 7% of the month (#420, #422).
+- deepseek-v4.1-flash is the cheap extra reviewer: about a sixth of a GLM review's cost on the same
+  brief ($0.09 against $0.56) and a tenth of the allowance (#438).
+- A reviewer from another model family finds real bugs the author's family misses (#421: four, by
+  [glm-5.2] on [gpt-6.1-sol]'s work; #409 batch C: an astra reviewer caught a mid-tick config save
+  slipping past the stale-settings check). glm-5.3 takes the extra-reviewer slot on large tickets
+  while the Go window allows. By 2026-10-25 astra had 15 reviews and 86 real findings out of 93.
+- Four sol runs plus one astra review used 38% of a Plus 5-hour window, before ChatGPT chats shared
+  the allowance; weigh Plus against Go as "The shared Plus allowance" says.
 - Your own notes are part of the safety surface. A design instruction in a brief ("re-enter
   `context.planning()` after a save") caused a stale-config bypass that a reviewer then had to find.
   When notes prescribe how a fence is re-captured or skipped, list that as a rule for the reviewer.
