@@ -26,6 +26,35 @@
 # pi sessions or other tools is invisible here, so leave headroom.
 set -euo pipefail
 
+usage() { sed -n '3,8s/^# \{0,1\}//p' "$0"; }  # the header's usage block is the single source
+
+case "${1:-}" in
+    --help|-h)
+        usage
+        exit 0
+        ;;
+    --matrix|--window|--export-baseline|--groups)
+        ;;
+    *)
+        args=("$@")
+        while [ "${#args[@]}" -gt 0 ]; do
+            case "${args[0]}" in
+                --since|--role)
+                    if [ "${#args[@]}" -lt 2 ]; then
+                        usage >&2
+                        exit 2
+                    fi
+                    args=("${args[@]:2}")
+                    ;;
+                *)
+                    usage >&2
+                    exit 2
+                    ;;
+            esac
+        done
+        ;;
+esac
+
 RUNS=${PI_DELEGATE_RUNS:-$HOME/.local/share/pi-delegate/runs.jsonl}
 BASELINE=$(dirname "$0")/../assets/baseline.tsv
 [ -s "$RUNS" ] || [ "${1:-}" = --matrix ] || { echo "bench.sh: no records yet in $RUNS" >&2; exit 1; }
