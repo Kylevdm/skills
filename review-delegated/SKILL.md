@@ -13,15 +13,18 @@ This skill has two sides. The orchestrator stages the review; the reviewer runs 
 
 ## Orchestrator
 
-1. Fill in [assets/brief.md](assets/brief.md) in the notes dir: worktree, branch and SHA, the issue
+1. See every rule go **red**. List the rules the issue or brief states and the conditions the diff
+   adds. Break each one in the code, run the tests, then restore it. Done when each rule has a named
+   test that failed; a rule that broke nothing gets a test first. Put the list in the brief.
+2. Fill in [assets/brief.md](assets/brief.md) in the notes dir: worktree, branch and SHA, the issue
    or spec, the safety properties to probe, the gates and the paths the reviewer may write to.
    Point to material rather than copying it.
-2. Start the session: `start_session`, context `"fresh"`, Opus, with the brief's path. A
+3. Start the session: `start_session`, context `"fresh"`, Opus, with the brief's path. A
    turn started by an event can only propose the card. Tell the owner it is waiting.
    Where `start_session` isn't available, start a new Opus subagent instead (never a fork): its
    prompt holds only the brief's path, so it starts as cold as a session would. Resume that same
    subagent to re-check fixes.
-3. Act on the report: fixes go back through the lane that wrote the code, and a fix diff gets its
+4. Act on the report: fixes go back through the lane that wrote the code, and a fix diff gets its
    own fresh review before merge. Done when the verdict is **ship** on the SHA that merges.
 
 ## Reviewer
