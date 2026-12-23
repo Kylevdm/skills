@@ -14,8 +14,9 @@ This skill has two sides. The orchestrator stages the review; the reviewer runs 
 ## Orchestrator
 
 1. See every rule go **red**. List the rules the issue or brief states and the conditions the diff
-   adds. Break each one in the code, run the tests, then restore it. Done when each rule has a named
-   test that failed; a rule that broke nothing gets a test first. Put the list in the brief.
+   adds. Break each one in the code yourself, run the tests, then restore it: the delegate's own
+   list is a claim. A rule that broke nothing gets a test first. Done when every property in the
+   brief's rule table names a test you saw fail; an empty row blocks the review.
 2. Fill in [assets/brief.md](assets/brief.md) in the notes dir: worktree, branch and SHA, the issue
    or spec, the safety properties to probe, the gates and the paths the reviewer may write to.
    Point to material rather than copying it.
