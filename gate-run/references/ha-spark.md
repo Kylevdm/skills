@@ -18,13 +18,19 @@ them from the separate HA venv beside the worktrees, without `-p no:logging` (th
 
 ```bash
 <gate-run skill dir>/scripts/ha-venv.sh "$MAIN/.github/workflows/ci.yml" "<worktrees dir>/.venv-ha"
-cd "$WT" && PYTHONPATH="$WT" "<worktrees dir>/.venv-ha/bin/pytest" -q -n 6 tests_ha
-cd "$WT" && "<worktrees dir>/.venv-ha/bin/mypy" --config-file tests_ha/mypy.ini custom_components tests_ha
+cd "$WT" && PYTHONPATH="$WT" <gate-run skill dir>/scripts/locked-run.sh "<worktrees dir>/.gates.lock" 540 \
+  "<worktrees dir>/.venv-ha/bin/python" -m pytest -q tests_ha
+cd "$WT" && "<worktrees dir>/.venv-ha/bin/python" -m mypy --config-file tests_ha/mypy.ini custom_components tests_ha
 ```
 
 `ha-venv.sh` builds the venv from the CI integration job's Python version and pins, and skips the
 build when they haven't changed (a first build takes a few minutes). Point it at the main
 checkout's `ci.yml`, not the worktree's, so an old release tag still gets today's pins.
+
+Run every `tests_ha` run, a single file included, through `locked-run.sh`: the frozen test clock can
+make a test spin forever, and the lock is shared by every session on the machine. Exit 124 means it
+was stopped at the limit; treat it as a hang. Keep it to one worker, as CI does (about 5 minutes):
+with `-n 6`, tests that reload the entry can write before the supply guard has opened, and fail.
 
 pi-jail can't run `python -m ha_spark*`, the full `-m ui` suite, the asset-manifest generator or
 `tests_ha`. Run those here and name them in pi briefs as checks done outside the jail.
