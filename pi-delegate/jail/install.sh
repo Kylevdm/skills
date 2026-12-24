@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install pi-jail, its pi guard extensions and the protect lists from this directory.
+# Install pi-jail, vibe-jail, vibe-budget, the pi guard extensions and the protect lists from this directory.
 #
 #   pi-delegate/jail/install.sh [--force]
 #
@@ -14,6 +14,8 @@ FORCE=0; [ "${1:-}" = "--force" ] && FORCE=1
 command -v bwrap >/dev/null || { echo "install: bubblewrap missing (apt install bubblewrap)" >&2; exit 1; }
 [ -x "$HOME/.pi/agent/bin/pi" ] || { echo "install: pi not found at ~/.pi/agent/bin/pi" >&2; exit 1; }
 
+[ -x "$HOME/.local/share/uv/tools/mistral-vibe/bin/vibe" ] || echo "note: Mistral Vibe not found (uv tool install mistral-vibe); vibe-jail needs it" >&2
+
 drift=0
 put() { # src dest mode
   mkdir -p "$(dirname "$2")"
@@ -25,7 +27,7 @@ put() { # src dest mode
   install -m "$3" "$1" "$2"
 }
 
-put "$SRC/pi-jail" "$HOME/.local/bin/pi-jail" 755
+for f in pi-jail vibe-jail vibe-budget; do put "$SRC/$f" "$HOME/.local/bin/$f" 755; done
 for f in "$SRC"/extensions/*.ts; do put "$f" "$HOME/.pi/agent/extensions/$(basename "$f")" 644; done
 for f in "$SRC"/protect/*; do put "$f" "$HOME/.config/pi-jail/protect/$(basename "$f")" 644; done
 
