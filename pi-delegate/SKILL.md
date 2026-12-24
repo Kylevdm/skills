@@ -122,8 +122,10 @@ glm-5.3 on its $200 promotion is the strongest one the allowance comfortably aff
 one glm-5.3 run cost $7.55: 50% of the month at $15, 3.8% at $200).
 
 Before launching Go runs, check the pace: `scripts/bench.sh --window` shows the allowance used in
-the last 5 hours, the last 7 days and this calendar month, and the month's pace budget (day of
-the month ÷ days in the month × 100%). Add an estimate for each run you're about to launch (the
+the last 5 hours, the last 7 days and this billing cycle ("this month"), and the pace budget (the
+share of the cycle that has passed). The cycle starts on the day the plan renews: put that day in
+`~/.local/share/pi-delegate/go-renews` (default 1). DeepSeek runs at its double-price hours (weekdays,
+01:00-04:00 and 06:00-10:00 UTC) count twice here; `cost.sh` and the records leave that out. Add an estimate for each run you're about to launch (the
 median for that model and task size from `bench.sh`, or 5% while there's no data). **Pace by the
 month** (from the user, 2026-12-04: the goal is to reach the end of the month): launch while the
 month-to-date total plus the estimate stays within the pace budget. The 5-hour (20%) and weekly

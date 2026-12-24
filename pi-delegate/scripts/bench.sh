@@ -3,7 +3,7 @@
 #
 #   bench.sh [--since YYYY-MM-DD] [--role implement|review|...]   per model, task type and size
 #   bench.sh --matrix [--no-baseline]                             score per size x risk, best models first
-#   bench.sh --window                                             Go allowance used, last 5 h and 7 days
+#   bench.sh --window                                             Go allowance used: 5 h, 7 days, billing cycle
 #   bench.sh --export-baseline                                    rewrite assets/baseline.tsv from local runs
 #   bench.sh --groups                                             runs on the same diff and brief, side by side
 #
@@ -59,12 +59,15 @@ RUNS=${PI_DELEGATE_RUNS:-$HOME/.local/share/pi-delegate/runs.jsonl}
 BASELINE=$(dirname "$0")/../assets/baseline.tsv
 [ -s "$RUNS" ] || [ "${1:-}" = --matrix ] || { echo "bench.sh: no records yet in $RUNS" >&2; exit 1; }
 
-python3 -I - "$RUNS" "$BASELINE" "$@" <<'PY'
+# Day of the month the Go plan renews: PI_DELEGATE_GO_RENEWS, or the file go-renews beside the records, or 1.
+RENEWS=${PI_DELEGATE_GO_RENEWS:-$(cat "$(dirname "$RUNS")/go-renews" 2>/dev/null || true)}
+
+python3 -I - "$RUNS" "$BASELINE" "$RENEWS" "$@" <<'PY'
 import json, os, statistics, sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-path, baseline_path, args = sys.argv[1], sys.argv[2], sys.argv[3:]
+path, baseline_path, renews_text, args = sys.argv[1], sys.argv[2], sys.argv[3].strip(), sys.argv[4:]
 runs = [json.loads(line) for line in open(path) if line.strip()] if os.path.exists(path) else []
 for r in runs:
     r["_start"] = datetime.fromisoformat(r["started"].replace("Z", "+00:00"))
@@ -216,19 +219,50 @@ if args[:1] == ["--groups"]:
     sys.exit(0)
 
 if args[:1] == ["--window"]:
-    now = datetime.now(timezone.utc)
-    for label, span, cap in (("last 5 h", timedelta(hours=5), 20), ("last 7 days", timedelta(days=7), 50)):
-        used = sum(r["allowance"] or 0 for r in runs
-                   if r["_start"] + timedelta(seconds=r.get("wall_s") or 0) >= now - span)
-        print(f"{label:12} {used * 100:5.1f}% of the Go allowance used (window cap {cap}%)")
     import calendar
-    month_used = sum(r["allowance"] or 0 for r in runs
-                     if (r["_start"].year, r["_start"].month) == (now.year, now.month))
-    days = calendar.monthrange(now.year, now.month)[1]
-    pace = (now.day - 1 + now.hour / 24) / days * 100
+    now = datetime.now(timezone.utc)
+    if os.environ.get("PI_DELEGATE_NOW"):  # for tests
+        now = datetime.fromisoformat(os.environ["PI_DELEGATE_NOW"].replace("Z", "+00:00"))
+
+    def renewal(year, month):
+        """Midnight UTC on the renewal day, or on the month's last day when it is shorter."""
+        day = min(renews, calendar.monthrange(year, month)[1])
+        return datetime(year, month, day, tzinfo=timezone.utc)
+
+    try:
+        renews = int(renews_text or 1)
+        if not 1 <= renews <= 31:
+            raise ValueError
+    except ValueError:
+        sys.exit(f"bench.sh: the Go renewal day must be 1 to 31, not {renews_text!r}")
+    prev, nxt = (now.year, now.month - 1), (now.year, now.month + 1)
+    prev, nxt = (prev if prev[1] else (now.year - 1, 12)), (nxt if nxt[1] < 13 else (now.year + 1, 1))
+    this = renewal(now.year, now.month)
+    start, end = (this, renewal(*nxt)) if this <= now else (renewal(*prev), this)
+
+    def ended(r):
+        return r["_start"] + timedelta(seconds=r.get("wall_s") or 0)
+
+    def peak(t):
+        """DeepSeek costs double Monday to Friday, 01:00-04:00 and 06:00-10:00 UTC (Go docs, 2026-12-24)."""
+        return t.weekday() < 5 and (1 <= t.hour < 4 or 6 <= t.hour < 10)
+
+    def used(r):
+        """Allowance, doubled for a DeepSeek run that starts or ends at peak: pi's cost leaves that out."""
+        double = r["model"].startswith("deepseek") and (peak(r["_start"]) or peak(ended(r)))
+        return (r["allowance"] or 0) * (2 if double else 1)
+
+    go = [r for r in runs if r["provider"] == "opencode-go"]
+    for label, span, cap in (("last 5 h", timedelta(hours=5), 20), ("last 7 days", timedelta(days=7), 50)):
+        total = sum(used(r) for r in go if ended(r) >= now - span)
+        print(f"{label:12} {total * 100:5.1f}% of the Go allowance used (window cap {cap}%)")
+    month_used = sum(used(r) for r in go if ended(r) >= start)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    pace, by_tonight = ((t - start) / (end - start) * 100 for t in (now, today))
+    # run.sh reads this line: keep "this month" and "pace budget to now".
     print(f"{'this month':12} {month_used * 100:5.1f}% of the Go allowance used "
-          f"(pace budget to now {pace:.1f}%, by end of today {now.day / days * 100:.1f}%)")
-    unknown = sorted({r["model"] for r in runs if r["provider"] == "opencode-go" and r["allowance"] is None})
+          f"(pace budget to now {pace:.1f}%, by end of today {by_tonight:.1f}%; cycle from {start:%d %b})")
+    unknown = sorted({r["model"] for r in go if r["allowance"] is None})
     if unknown:
         print("limit unknown for: " + ", ".join(unknown) + " (not counted; refresh go-limits.tsv)")
     sys.exit(0)
