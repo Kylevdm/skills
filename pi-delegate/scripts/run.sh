@@ -13,6 +13,8 @@
 # paused while only openai is in use, 2026-12-10);
 # a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
 # has room (<log>-go), else exits naming both limits.
+# vibe/<model> goes to run-vibe.sh instead: Mistral Vibe in vibe-jail, with its
+# own limits and log names.
 # Long runs: launch this in the background and wait for it to exit.
 set -euo pipefail
 
@@ -22,6 +24,7 @@ WT=$(realpath -e "$1"); MODEL=$2; BRIEF=$3
 LOG=$(dirname "$WT")/${4:-$(basename "$WT")}
 [ -s "$BRIEF" ] || { echo "run.sh: brief $BRIEF is empty or missing" >&2; exit 2; }
 case "$MODEL" in
+  vibe/*) exec "$(dirname "$0")/run-vibe.sh" "$WT" "${MODEL#vibe/}" "$BRIEF" "${LOG##*/}" ;;
   openai/gpt-6-sol|openai-*/gpt-6-sol) echo "run.sh: gpt-6-sol is never used for delegation (any ChatGPT account)" >&2; exit 2 ;;
   opencode-go/*-contributor) echo "run.sh: ${MODEL#opencode-go/} trains on prompts and completions (Go contributor terms); never send it a brief" >&2; exit 2 ;;
   deepseek/*) echo "run.sh: direct deepseek/* spends paid credits; use opencode-go/* unless the user asked" >&2; exit 2 ;;

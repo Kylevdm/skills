@@ -1,6 +1,6 @@
 ---
 name: pi-delegate
-description: Delegate coding work to cheaper models through pi inside pi-jail, while Claude stays the orchestrator that plans, briefs, reviews every diff, runs the gates and commits. Use when the user says "delegate #N", "send #N to pi", "delegate to gpt/glm/kimi", "bake off #N", "delegate spec #N" or a whole map's tickets, "pi-jail", "hold the PR", or asks to hand an issue, fix, test-writing job or second-opinion review to another model to save Claude usage. Also use when deciding unprompted whether a task should be delegated or done directly.
+description: Delegate coding work to cheaper models through pi inside pi-jail (or Mistral Vibe inside vibe-jail), while Claude stays the orchestrator that plans, briefs, reviews every diff, runs the gates and commits. Use when the user says "delegate #N", "send #N to pi", "delegate to gpt/glm/kimi/vibe", "bake off #N", "delegate spec #N" or a whole map's tickets, "pi-jail", "hold the PR", or asks to hand an issue, fix, test-writing job or second-opinion review to another model to save Claude usage. Also use when deciding unprompted whether a task should be delegated or done directly.
 ---
 
 # pi delegation
@@ -22,6 +22,7 @@ conversation's context, or when it is security-critical.
 |---|---|
 | "delegate #N" / "send #N to pi" | Full route below, model from the roster |
 | "delegate #N to gpt / glm / kimi" | Same, with that model |
+| "delegate #N to vibe / mistral" | Same, with `vibe/mistral-5-0-flash`; see "Mistral Vibe" |
 | "bake off #N" | Several models on the same brief in parallel; compare side by side |
 | "delegate spec #N" / "delegate the map" / a list of tickets | Batch route: [references/batch.md](references/batch.md) |
 | "do #N yourself" | No delegation |
@@ -62,7 +63,8 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   plain `deepseek-v4.1-flash` (from the user, 2026-12-19). Keep it out of `go-limits.tsv`, so
   `run.sh` refuses it.
   **Never** a `*-contributor` Go model (Muse Spark and similar): its terms let the vendor train on
-  every prompt and completion, so the brief and the code would leave your control.
+  every prompt and completion, so the brief and the code would leave your control. The one exception
+  is Mistral Vibe on public repos (below).
 - **Avoid unless asked:** any Go model with a $15 monthly limit (see
   [assets/go-limits.tsv](assets/go-limits.tsv)): Kimi K3, Grok 4.7, Qwen3.8 Max, DeepSeek V4
   Pro, MiMo Pro, Claude Haiku. They use the allowance four times faster than a $60 model.
@@ -89,6 +91,30 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   flat-rate, but see the shared allowance below before preferring it to Go.
 - pi's default model is `openai/gpt-6.2-sol` (`~/.pi/agent/settings.json`, set 2026-11-29), but pass
   `--model` every time anyway.
+
+### Mistral Vibe
+
+`vibe/mistral-5-0-flash` runs on the user's Mistral Vibe subscription, a separate allowance from Plus
+and Go, through Mistral's own agent in `vibe-jail` instead of pi (from the user, 2026-12-24). The route
+below is the same: brief, worktree, `scripts/run.sh <worktree> vibe/mistral-5-0-flash <brief>
+[log-name]`, full review.
+
+- **When:** the user asks for it, or a small or medium ticket that isn't high risk while Plus and Go are
+  short. In the user's benchmark it solved 5 of 5 easier tasks and 2 of 4 harder ones (one run each).
+  gpt-6.2-sol also solved 2 of the 4. One Claude review and fix round repaired every finding but solved
+  no further task, and the review cost more at list price than sol's whole run, so give hard tickets
+  to sol while its quota lasts.
+- **Public repos only**, until the user confirms that training on prompts is off in their Mistral
+  account. `run.sh` checks the repo on GitHub and refuses otherwise. `VIBE_ALLOW_PRIVATE=1` is for after that
+  confirmation. The brief goes to Mistral too, so scrub it as if it were public.
+- **Other Vibe models only when the user asks** (`VIBE_ALLOW_MODEL=1`).
+- **Limits:** `run.sh` refuses at 80% of Vibe's week or month, or when `vibe-budget` can't read them.
+  It caps a run at 45 minutes and 1300 MB (`VIBE_MINUTES`, `VIBE_MEMORY`). Runs share the machine's
+  memory, so run one at a time on a small host.
+- **Logs** are `<log>.vibe.jsonl`, `.vibe.err` and `<log>.vibe/`. `run.sh` prints the summary;
+  `summarize.sh`, `record.sh` and `bench.sh` read only pi's logs, so skip the benchmark record and
+  give the outcome and allowance in your report.
+- Exit 3 means Vibe stopped before finishing, a timeout included. There is no automatic retry on another model.
 
 ### The shared Plus allowance
 
@@ -396,6 +422,10 @@ trial (`PROVISIONAL_MODELS` in bench.sh) also get their smaller cells in
   `pi-jail` is missing, install it before delegating; never fall back to bare `pi`.
 - After changing `pi-jail`, run `jail/test-pi-jail.sh`. It starts the jail without pi and fails if a
   host socket in `/run` is visible; exit 2 means it couldn't tell.
+- `vibe-jail` has `pi-jail`'s file rules and protect lists, and is stricter: no network, and the login
+  stays outside behind a proxy that passes only the chosen model's calls. pi's command gate doesn't
+  run there; having no network, no credentials and a read-only git directory does that job. After
+  changing it, run `jail/test-vibe-jail.sh`. Never run `vibe` outside it on delegated work.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.
 - pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,

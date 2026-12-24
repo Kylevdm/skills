@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""vibe-budget: print the Vibe plan's use as JSON: percent of the month, percent of the week, month's budget. Exits 1 if unreadable."""
+import os, sys
+VENV = os.path.expanduser("~/.local/share/uv/tools/mistral-vibe")
+if os.path.realpath(sys.prefix) != os.path.realpath(VENV): os.execv(f"{VENV}/bin/python", [f"{VENV}/bin/python", *sys.argv])
+import asyncio, json
+from vibe.app_server._billing import HttpBillingGateway
+from vibe.core.platform_auth import _mistral as auth
+r = asyncio.run(HttpBillingGateway().read(api_base="https://api.mistral.ai/v1", credentials=auth.default_platform_credentials("MISTRAL_API_KEY")))
+b = r.budget and r.budget.vibe_budget
+w = {x.name: x.usage_percentage for x in b.windows} if b else {}
+if not {"month", "week"} <= set(w): sys.exit("vibe budget unreadable")
+print(json.dumps({"month": w["month"], "week": w["week"], "budget": b.initial_budget}))  # budget: Mistral removes it on 2027-01-15

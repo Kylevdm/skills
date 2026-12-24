@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""vibe-jail <worktree> <out-dir> <model> [vibe args]: run Mistral Vibe jailed to one linked git worktree.
+
+Same file rules as pi-jail: empty home, only the worktree writable, git directory and protected paths read-only, .env* hidden.
+Stricter in two ways:
+- No network. The only way out is a unix socket to a proxy that runs outside, in this process.
+- No login inside. The proxy adds it, and passes only model calls for <model>.
+<out-dir> gets vibe's export.json and session, plus proxy.log (method, path, model, status; never content).
+`--shell <command>` in place of the vibe args runs that command in the jail instead of vibe (test-vibe-jail.sh uses it).
+No memory cap, time cap or allowance check here: scripts/run-vibe.sh adds them, so start delegated work through that.
+"""
+import os, sys
+VENV = os.path.expanduser("~/.local/share/uv/tools/mistral-vibe")
+PORT = 8765
+UP = "https://api.mistral.ai"
+CHAT, READ = "/v1/chat/completions", ("/v1/models",)
+
+
+def inner(cmd):
+    """Inside the jail: carry 127.0.0.1:PORT to the socket, and run vibe."""
+    import socket, subprocess, threading
+    def pump(a, b):
+        try:
+            while d := a.recv(65536): b.sendall(d)
+        except OSError: pass
+        try: b.shutdown(socket.SHUT_WR)
+        except OSError: pass
+    def serve():
+        while True:
+            c, _ = srv.accept(); u = socket.socket(socket.AF_UNIX)
+            try: u.connect("/tmp/jail/proxy.sock")
+            except OSError: c.close(); continue
+            for p in ((c, u), (u, c)): threading.Thread(target=pump, args=p, daemon=True).start()
+    srv = socket.create_server(("127.0.0.1", PORT))
+    threading.Thread(target=serve, daemon=True).start()
+    sys.exit(subprocess.run(cmd, stdin=subprocess.DEVNULL).returncode)
+
+
+def proxy(sock, model, log):
+    import asyncio, json, socketserver, threading, time
+    from http.server import BaseHTTPRequestHandler
+    import httpx2
+    from vibe.core.platform_auth import _mistral as auth
+    loop = asyncio.new_event_loop(); threading.Thread(target=loop.run_forever, daemon=True).start()
+    creds = auth.default_platform_credentials("MISTRAL_API_KEY")  # vibe's own code, so a refresh is saved to the real login
+    client = httpx2.Client(timeout=httpx2.Timeout(720, connect=15))
+    out = open(log, "a", buffering=1)
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def note(self, status, m=""): out.write(f"{time.strftime('%H:%M:%S')} {self.command} {self.path.split('?')[0]} {m} {status}\n")
+        def refuse(self, code, why, m=""):
+            self.note(f"REFUSED {code}", m); b = json.dumps({"message": why}).encode()
+            self.send_response(code); self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+        def do_GET(self):
+            if self.path.split("?")[0] not in READ: return self.refuse(403, "blocked by vibe-jail")
+            self.forward(b"", "")
+        def do_POST(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            if self.path != CHAT: return self.refuse(403, "blocked by vibe-jail")
+            try: m = json.loads(body)["model"]
+            except Exception: return self.refuse(400, "unreadable request")
+            if m != model: return self.refuse(403, f"only {model} is allowed", str(m)[:60])
+            self.forward(body, m)
+        def forward(self, body, m):
+            url = UP + self.path
+            snap = asyncio.run_coroutine_threadsafe(auth.resolve_snapshot(creds, url), loop).result(60)
+            if not hasattr(snap, "headers"): return self.refuse(401, "vibe login unavailable outside the jail", m)
+            h = {k: v for k, v in self.headers.items() if k.lower() in ("content-type", "accept", "user-agent")} | dict(snap.headers)
+            with client.stream(self.command, url, content=body, headers=h) as r:
+                self.note(r.status_code, m); self.send_response(r.status_code)
+                for k, v in r.headers.items():
+                    if k.lower() in ("content-type", "content-encoding", "retry-after"): self.send_header(k, v)
+                self.send_header("Connection", "close"); self.end_headers()
+                for chunk in r.iter_raw(): self.wfile.write(chunk); self.wfile.flush()
+
+    class S(socketserver.ThreadingUnixStreamServer):
+        daemon_threads = True
+        def handle_error(self, *a): out.write(f"error {type(sys.exc_info()[1]).__name__}\n")
+    s = S(sock, H); threading.Thread(target=s.serve_forever, daemon=True).start()
+
+
+def clean(d):
+    """vibe leaves read-only folders, which rmtree alone cannot empty."""
+    import shutil
+    for r, ds, _ in os.walk(d):
+        for x in ds:
+            if not os.path.islink(f"{r}/{x}"): os.chmod(f"{r}/{x}", 0o700)
+    shutil.rmtree(d)
+
+
+def main():
+    import glob, shutil, signal, subprocess, tempfile
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit(143))  # so `timeout` still cleans up; bwrap dies with this process
+    if len(sys.argv) < 4: sys.exit(__doc__)
+    wt, out, model = os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2]), sys.argv[3]
+    home = os.path.expanduser("~")
+    if not os.path.isfile(f"{wt}/.git"): sys.exit(f"{wt} is not a linked git worktree")
+    git = subprocess.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
+    repo = os.path.dirname(git)
+    if wt in (repo, home, "/") or wt.startswith(home + "/."): sys.exit(f"unsafe worktree {wt}")
+    os.makedirs(out, exist_ok=True)
+    j = tempfile.mkdtemp(prefix="vibe-jail-")
+    try:
+        os.makedirs(f"{j}/vibe")
+        open(f"{j}/gitconfig", "w").write("[user]\n\tname = delegate\n\temail = delegate@example.invalid\n[safe]\n\tdirectory = *\n")
+        open(f"{j}/vibe/config.toml", "w").write(f"""enable_telemetry = false
+enable_connectors = false
+enable_mcp = false
+enable_subagents = false
+enable_update_checks = false
+experimental_enable_registry_skills = false
+include_commit_signature = false
+disabled_tools = ["web_search", "web_fetch"]
+[experiments]
+enable = false
+[[providers]]
+name = "mistral"
+api_base = "http://127.0.0.1:{PORT}/v1"
+api_key_env_var = "MISTRAL_API_KEY"
+backend = "mistral"
+preserve_api_base = true
+[models."{model}"]
+name = "{model}"
+provider = "mistral"
+alias = "{model}"
+thinking_levels = ["off", "low", "medium", "high", "max"]
+max_context_length = 1048576
+auto_compact_threshold = 400000
+""")
+        proxy(f"{j}/proxy.sock", model, f"{out}/proxy.log")
+        a = ["bwrap", "--die-with-parent", "--unshare-all", "--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
+        for t in ("/tmp", "/var/tmp", "/run", "/home"): a += ["--tmpfs", t]
+        a += ["--bind", j, "/tmp/jail", "--bind", out, "/tmp/out", "--ro-bind", os.path.abspath(__file__), "/tmp/vibe_jail.py",
+              "--ro-bind", VENV, VENV, "--ro-bind", git, git, "--bind", wt, wt, "--ro-bind", f"{wt}/.git", f"{wt}/.git"]
+        path = [f"{VENV}/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+        node = shutil.which("node")
+        if node and os.path.realpath(node).startswith(f"{home}/.nvm/"):
+            a += ["--ro-bind", f"{home}/.nvm", f"{home}/.nvm"]; path.insert(0, os.path.dirname(os.path.realpath(node)))
+        if os.path.isdir(f"{home}/.bun/bin"): a += ["--ro-bind", f"{home}/.bun", f"{home}/.bun"]; path.insert(0, f"{home}/.bun/bin")
+        if os.path.isdir(f"{home}/.cache/ms-playwright"): a += ["--ro-bind", f"{home}/.cache/ms-playwright", f"{home}/.cache/ms-playwright"]
+        if os.path.isdir(f"{repo}/.venv"):
+            a += ["--ro-bind", f"{repo}/.venv", f"{repo}/.venv"]; path.insert(0, f"{repo}/.venv/bin")
+        prot = f"{home}/.config/pi-jail/protect/{os.path.basename(repo)}"
+        for line in open(prot) if os.path.exists(prot) else ():
+            p = line.split("#")[0].strip().rstrip("/")
+            if p and os.path.exists(f"{wt}/{p}"): a += ["--ro-bind", f"{wt}/{p}", f"{wt}/{p}"]
+        for f in glob.glob(f"{wt}/**/.env*", recursive=True, include_hidden=True):
+            if os.path.isfile(f) and not f.endswith(".example") and "/node_modules/" not in f: a += ["--ro-bind", "/dev/null", f]
+        env = {"HOME": home, "USER": os.environ.get("USER", "delegate"), "PATH": ":".join(path), "LANG": "C.UTF-8", "TERM": "dumb",
+               "GIT_CONFIG_GLOBAL": "/tmp/jail/gitconfig", "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": wt, "VIBE_HOME": "/tmp/jail/vibe",
+               "VIBE_AUTH_MECHANISM": "api_key", "MISTRAL_API_KEY": "outside-the-jail", "VIBE_TOKEN_STORE": "memory"}
+        a.append("--clearenv")
+        for k, v in env.items(): a += ["--setenv", k, v]
+        a += ["--chdir", wt, "/usr/bin/python3", "-I", "/tmp/vibe_jail.py", "--inner"]
+        extra = sys.argv[4:]
+        a += extra[1:] if extra[:1] == ["--shell"] else [f"{VENV}/bin/vibe", "--trust", "--auto-approve", "--model", model, "--output-dir", "/tmp/out", *extra]
+        p = subprocess.Popen(a, stdin=subprocess.DEVNULL)
+        try: return p.wait()
+        finally: p.kill(); p.wait()
+    finally: clean(j)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["--inner"]: inner(sys.argv[2:])
+    if os.path.realpath(sys.prefix) != os.path.realpath(VENV): os.execv(f"{VENV}/bin/python", [f"{VENV}/bin/python", *sys.argv])
+    sys.exit(main())
