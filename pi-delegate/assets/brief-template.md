@@ -13,7 +13,9 @@ file doesn't say: test layout, naming, error-handling idiom.>
 
 ## Evidence you can't fetch
 <Live payloads, API response shapes, log excerpts, the line numbers you already found. Say where
-each came from. Omit the section if there is none.>
+each came from. Omit the section if there is none.
+Cite `file:line` for every statement about what the existing code does, after reading that line; a
+statement you can't cite goes in as a question for the delegate to check.>
 
 ## Scope
 - Change: <files/modules expected to change>.
