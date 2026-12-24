@@ -23,8 +23,8 @@ and open issues. It never writes to hardware or live services, commits or pushes
 Protect your context window: the main session plans, decides and relays short reports.
 Work goes to one of three lanes:
 
-- **Build** (code, tests, fixes): pi via the `pi-delegate` skill, in pi-jail on a linked
-  worktree. A Claude subagent is not a substitute for this lane.
+- **Build** (code, tests, fixes): pi or Mistral Vibe via the `pi-delegate` skill, in pi-jail or vibe-jail
+  on a linked worktree. A Claude subagent is not a substitute for this lane.
 - **Coordination** (reading code for notes, reviewing a pi diff, running gates, merging,
   writing tickets): background Claude subagents. Use pointer-only prompts and ask for
   reports of 10 lines or fewer.
