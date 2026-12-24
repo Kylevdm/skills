@@ -242,7 +242,11 @@ to the worktree's name; give one whenever a worktree hosts more than one run (`4
 `438-glm`), or the second run overwrites the first one's log. Keep the brief files beside the logs.
 
 Runs take from a few minutes to over half an hour, so launch it with `run_in_background` and wait
-for the exit notification rather than polling. If you call pi-jail directly, keep `</dev/null`
+for the exit notification rather than polling. Where the calling shell is killed at a timeout no
+matter what (some harnesses kill the whole process group at 120s — a plain `nohup ... & disown`
+died that way on 2026-12-22), launch with `scripts/launch-detached.sh <worktree> <model>
+<brief> [log-name]` instead: it setsids run.sh, writes `<log>.pid` and `<log>.launch.log`, and
+prints the jsonl to poll; verify with `kill -0 $(cat <log>.pid)`. If you call pi-jail directly, keep `</dev/null`
 (`pi -p` hangs on stdin otherwise) and pass the brief as an argument (the jail's `/tmp` is private).
 Re-summarise any log with `scripts/summarize.sh <log> [start-epoch]`.
 
