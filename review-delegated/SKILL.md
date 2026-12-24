@@ -15,11 +15,13 @@ This skill has two sides. The orchestrator stages the review; the reviewer runs 
 
 1. See every rule go **red**. List the rules the issue or brief states and the conditions the diff
    adds. Break each one in the code yourself, run the tests, then restore it: the delegate's own
-   list is a claim. A rule that broke nothing gets a test first. Done when every property in the
-   brief's rule table names a test you saw fail; an empty row blocks the review.
-2. Fill in [assets/brief.md](assets/brief.md) in the notes dir: worktree, branch and SHA, the issue
-   or spec, the safety properties to probe, the gates and the paths the reviewer may write to.
-   Point to material rather than copying it.
+   list is a claim. A rule that broke nothing gets a test first. Record each as a line of
+   `rules.tsv` in the notes dir: property, how you broke it, the test that failed. Done when every
+   property has one.
+2. Start every brief, for your own diffs too, with
+   `scripts/new-brief.sh <worktree> <rules.tsv> <brief.md>`. It fills in the worktree, SHA and rule
+   table, and refuses a rule without a test. Then fill in the rest by hand: the issue or spec, the
+   gates and the paths the reviewer may write to. Point to material rather than copying it.
 3. Start the session: `start_session`, context `"fresh"`, Opus, with the brief's path. A
    turn started by an event can only propose the card. Tell the owner it is waiting.
    Where `start_session` isn't available, start a new Opus subagent instead (never a fork): its
