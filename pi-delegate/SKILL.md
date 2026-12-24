@@ -133,7 +133,8 @@ month-to-date total plus the estimate stays within the pace budget. The 5-hour (
 (50%) caps are only hard stops: a run that would cross one waits. Anything that doesn't fit goes
 to a ChatGPT Plus model or waits. `scripts/cost.sh` reports cost
 and allowance per run and model for any set of logs. When `run.sh` or `cost.sh` says a model is not
-in `go-limits.tsv`, refresh the table from https://opencode.ai/v2/docs/console/go/ first.
+in `go-limits.tsv`, refresh the table first from https://opencode.ai/inference/go/v1/models
+(no key needed; each model's `go.monthly_usage.go` is its monthly limit).
 
 ### Trying new models
 

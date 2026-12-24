@@ -18,10 +18,13 @@
 - **Our runs:** aggregates from `~/.local/share/pi-delegate/runs.jsonl`. Every n is 1 or 2, so treat
   them as anecdotes, not rates. Allowance is the fraction of the monthly Go allowance (0.0047 = 0.47%).
 
-## The Go page has changed since go-limits.tsv (2026-10-20)
+## The Go page had changed since go-limits.tsv (2026-10-20)
+
+**Superseded 2026-12-24:** the whole table was refreshed that day, so go by `go-limits.tsv`. This section is
+kept as history.
 
 The [Go docs](https://opencode.ai/v2/docs/console/go/) as fetched on 2026-10-25 differ from
-`go-limits.tsv` for three of the models in scope. Refresh the table before the next run.
+`go-limits.tsv` for three of the models in scope.
 
 | Model | go-limits.tsv | Go page on 2026-10-25 |
 |---|---|---|
