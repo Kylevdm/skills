@@ -3,7 +3,7 @@
 #
 #   bench.sh [--since YYYY-MM-DD] [--role implement|review|...]   per model, task type and size
 #   bench.sh --matrix [--no-baseline]                             score per size x risk, best models first
-#   bench.sh --window                                             Go allowance used: 5 h, 7 days, billing cycle
+#   bench.sh --window                                             Go allowance used, from the account
 #   bench.sh --export-baseline                                    rewrite assets/baseline.tsv from local runs
 #   bench.sh --groups                                             runs on the same diff and brief, side by side
 #
@@ -22,8 +22,8 @@
 # the public baseline in assets/baseline.tsv: a baseline cell weighs as up to 3
 # runs, one less for each local run in that cell, so a new install starts from
 # the maintainer's numbers and its own runs take over.
-# Counts only runs recorded through run.sh / record.sh; Go spend from interactive
-# pi sessions or other tools is invisible here, so leave headroom.
+# The reports count only runs recorded through run.sh / record.sh. --window asks
+# OpenCode for the account's own usage, with the Go key pi has saved.
 set -euo pipefail
 
 usage() { sed -n '3,8s/^# \{0,1\}//p' "$0"; }  # the header's usage block is the single source
@@ -57,17 +57,14 @@ esac
 
 RUNS=${PI_DELEGATE_RUNS:-$HOME/.local/share/pi-delegate/runs.jsonl}
 BASELINE=$(dirname "$0")/../assets/baseline.tsv
-[ -s "$RUNS" ] || [ "${1:-}" = --matrix ] || { echo "bench.sh: no records yet in $RUNS" >&2; exit 1; }
+[ -s "$RUNS" ] || [ "${1:-}" = --matrix ] || [ "${1:-}" = --window ] || { echo "bench.sh: no records yet in $RUNS" >&2; exit 1; }
 
-# Day of the month the Go plan renews: PI_DELEGATE_GO_RENEWS, or the file go-renews beside the records, or 1.
-RENEWS=${PI_DELEGATE_GO_RENEWS:-$(cat "$(dirname "$RUNS")/go-renews" 2>/dev/null || true)}
-
-python3 -I - "$RUNS" "$BASELINE" "$RENEWS" "$@" <<'PY'
+python3 -I - "$RUNS" "$BASELINE" "$@" <<'PY'
 import json, os, statistics, sys
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-path, baseline_path, renews_text, args = sys.argv[1], sys.argv[2], sys.argv[3].strip(), sys.argv[4:]
+path, baseline_path, args = sys.argv[1], sys.argv[2], sys.argv[3:]
 runs = [json.loads(line) for line in open(path) if line.strip()] if os.path.exists(path) else []
 for r in runs:
     r["_start"] = datetime.fromisoformat(r["started"].replace("Z", "+00:00"))
@@ -219,26 +216,30 @@ if args[:1] == ["--groups"]:
     sys.exit(0)
 
 if args[:1] == ["--window"]:
-    import calendar
+    import calendar, urllib.request
     now = datetime.now(timezone.utc)
     if os.environ.get("PI_DELEGATE_NOW"):  # for tests
         now = datetime.fromisoformat(os.environ["PI_DELEGATE_NOW"].replace("Z", "+00:00"))
 
-    def renewal(year, month):
-        """Midnight UTC on the renewal day, or on the month's last day when it is shorter."""
-        day = min(renews, calendar.monthrange(year, month)[1])
-        return datetime(year, month, day, tzinfo=timezone.utc)
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *_):  # urllib would send the key on to the new address
+            return None
 
-    try:
-        renews = int(renews_text or 1)
-        if not 1 <= renews <= 31:
-            raise ValueError
-    except ValueError:
-        sys.exit(f"bench.sh: the Go renewal day must be 1 to 31, not {renews_text!r}")
-    prev, nxt = (now.year, now.month - 1), (now.year, now.month + 1)
-    prev, nxt = (prev if prev[1] else (now.year - 1, 12)), (nxt if nxt[1] < 13 else (now.year + 1, 1))
-    this = renewal(now.year, now.month)
-    start, end = (this, renewal(*nxt)) if this <= now else (renewal(*prev), this)
+    def account():
+        """The account's own meters. The key goes only to opencode.ai and is never printed."""
+        saved = os.environ.get("PI_DELEGATE_GO_USAGE")  # for tests: a saved reply, so no request is made
+        if saved:
+            return json.load(open(saved))["usage"]
+        key = os.environ.get("OPENCODE_API_KEY")
+        if not key:
+            entry = json.load(open(os.path.expanduser("~/.pi/agent/auth.json"))).get("opencode-go") or {}
+            key = entry.get("key") or ""
+        if not key or key[0] in "$!":
+            raise ValueError("no plain opencode-go key in pi's auth.json")
+        request = urllib.request.Request("https://opencode.ai/inference/go/v1/usage", headers={
+            "Authorization": f"Bearer {key}", "User-Agent": "pi-delegate/1.0"})
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as reply:
+            return json.load(reply)["usage"]
 
     def ended(r):
         return r["_start"] + timedelta(seconds=r.get("wall_s") or 0)
@@ -253,18 +254,30 @@ if args[:1] == ["--window"]:
         return (r["allowance"] or 0) * (2 if double else 1)
 
     go = [r for r in runs if r["provider"] == "opencode-go"]
-    for label, span, cap in (("last 5 h", timedelta(hours=5), 20), ("last 7 days", timedelta(days=7), 50)):
-        total = sum(used(r) for r in go if ended(r) >= now - span)
-        print(f"{label:12} {total * 100:5.1f}% of the Go allowance used (window cap {cap}%)")
-    month_used = sum(used(r) for r in go if ended(r) >= start)
-    today = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
-    pace, by_tonight = ((t - start) / (end - start) * 100 for t in (now, today))
-    # run.sh reads this line: keep "this month" and "pace budget to now".
-    print(f"{'this month':12} {month_used * 100:5.1f}% of the Go allowance used "
-          f"(pace budget to now {pace:.1f}%, by end of today {by_tonight:.1f}%; cycle from {start:%d %b})")
+    h5, d7 = (sum(used(r) for r in go if ended(r) >= now - span) * 100 for span in (timedelta(hours=5), timedelta(days=7)))
+    recorded = f"recorded here: {h5:.1f}% in 5 h, {d7:.1f}% in 7 days (can read far below the account)"
     unknown = sorted({r["model"] for r in go if r["allowance"] is None})
     if unknown:
-        print("limit unknown for: " + ", ".join(unknown) + " (not counted; refresh go-limits.tsv)")
+        recorded += "; limit unknown for " + ", ".join(unknown) + " (refresh go-limits.tsv)"
+    try:
+        usage = account()
+        five, week, month = (float(usage[k]["percent"]) for k in ("rolling", "weekly", "monthly"))
+        end = datetime.fromisoformat(usage["monthly"]["resetsAt"].replace("Z", "+00:00"))
+    except Exception as e:  # no figure is safer than a low one: callers find no "this month" line and stop
+        print(f"account usage unavailable ({type(e).__name__}: {e}); don't launch Go runs on the figures below")
+        print(recorded)
+        sys.exit(1)
+    year, before = (end.year, end.month - 1) if end.month > 1 else (end.year - 1, 12)
+    start = end.replace(year=year, month=before, day=min(end.day, calendar.monthrange(year, before)[1]))
+    tonight = min(end, now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1))
+    pace, by_tonight = ((t - start) / (end - start) * 100 for t in (now, tonight))
+    # The account gives each window's percent of its own limit; print shares of the month's allowance.
+    # run.sh reads these lines: keep "last 5 h", "this month" and "pace budget to now".
+    print(f"{'last 5 h':12} {five * 0.2:5.1f}% of the Go allowance used (window cap 20%)")
+    print(f"{'this week':12} {week * 0.5:5.1f}% of the Go allowance used (window cap 50%, resets Monday 00:00 UTC)")
+    print(f"{'this month':12} {month:5.1f}% of the Go allowance used "
+          f"(pace budget to now {pace:.1f}%, by end of today {by_tonight:.1f}%; resets {end:%d %b %H:%M} UTC)")
+    print(recorded)
     sys.exit(0)
 
 since = role = None

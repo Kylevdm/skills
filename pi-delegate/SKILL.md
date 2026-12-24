@@ -122,10 +122,11 @@ glm-5.3 on its $200 promotion is the strongest one the allowance comfortably aff
 one glm-5.3 run cost $7.55: 50% of the month at $15, 3.8% at $200).
 
 Before launching Go runs, check the pace: `scripts/bench.sh --window` shows the allowance used in
-the last 5 hours, the last 7 days and this billing cycle ("this month"), and the pace budget (the
-share of the cycle that has passed). The cycle starts on the day the plan renews: put that day in
-`~/.local/share/pi-delegate/go-renews` (default 1). DeepSeek runs at its double-price hours (weekdays,
-01:00-04:00 and 06:00-10:00 UTC) count twice here; `cost.sh` and the records leave that out. Add an estimate for each run you're about to launch (the
+the last 5 hours, this week and this month, and the pace budget (the share of the billing cycle that
+has passed). It reads them from the account, using pi's saved Go key; if it can't, it exits 1 and you
+don't launch Go runs. The "recorded here" line, `cost.sh` and the run records can read far too low (on
+2026-12-24: 54% recorded, 78% on the account), so never pace by them. DeepSeek models cost double on
+weekdays, 01:00-04:00 and 06:00-10:00 UTC. Add an estimate for each run you're about to launch (the
 median for that model and task size from `bench.sh`, or 5% while there's no data). **Pace by the
 month** (from the user, 2026-12-04: the goal is to reach the end of the month): launch while the
 month-to-date total plus the estimate stays within the pace budget. The 5-hour (20%) and weekly
@@ -352,7 +353,7 @@ is how the unpublished Plus rate limits get learned. Read it when choosing a mod
 holds across 5+ runs of a model for a task type, propose the roster change to the user. The 27
 runs of 2026-10-18/19 are backfilled from session reports and git (`backfilled` lists which fields
 were reconstructed). `bench.sh` sees only recorded runs, so Go spend from anything else is
-invisible to `--window`: leave headroom.
+invisible to the records, though `--window` does count it.
 
 ### Scores
 
