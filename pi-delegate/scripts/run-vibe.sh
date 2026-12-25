@@ -67,7 +67,7 @@ if after=$(vibe-budget 2>/dev/null); then
   used=$(jq -n --argjson b "$before" --argjson a "$after" '$a.month - $b.month | if . < 0 then null else . end')
 else echo "allowance: unreadable after the run"; fi
 REPO=$(basename "$(dirname "$(git -C "$WT" rev-parse --path-format=absolute --git-common-dir)")")
-"$(dirname "$0")/record.sh" add-vibe "$LOG" "$start" "$REPO" "$MODEL" "$used" ||
+"$(dirname "$0")/record.sh" add-vibe "$LOG" "$start" "$REPO" "$MODEL" "$used" "$(jq .limit_usd <<<"$before")" ||
   echo "run-vibe.sh: benchmark record failed; add it with record.sh add-vibe" >&2
 echo; echo "final message:"
 jq -rs '[.[] | select(.type == "message" and .role == "assistant") | [.content[]? | select(.type == "text") | .text] | add] | last // "(none)"' "$LOG.vibe.jsonl" || true

@@ -112,7 +112,8 @@ below is the same: brief, worktree, `scripts/run.sh <worktree> vibe/mistral-5-0-
     roster gives `opencode-go/deepseek-v4.1-flash` when Go is over its pace or near a cap.
   - `vibe/mistral-large-4-0`: only as a trial reviewer on a council (see the `council` skill).
 - **Other Vibe models only when the user asks** (`VIBE_ALLOW_MODEL=1`).
-- **Pace it like Go** (from the user, 2026-12-25). Before a run, read the `vibe` lines of
+- **Pace it like Go, with a $150 monthly limit** (both from the user, 2026-12-25). The plan's own budget is larger;
+  `vibe-budget` rescales the month to $150. Before a run, read the `vibe` lines of
   `scripts/bench.sh --window`. Launch while the month's use plus an estimate (the model's median allowance in
   `bench.sh`, or 1% without data) stays within the pace budget, as for Go. Vibe is its own
   allowance: never add its share to Go's.
@@ -121,7 +122,7 @@ below is the same: brief, worktree, `scripts/run.sh <worktree> vibe/mistral-5-0-
   memory, so run one at a time on a small host.
 - **Logs** are `<log>.vibe.jsonl`, `.vibe.err` and `<log>.vibe/`. `run.sh` prints the summary
   and adds a benchmark record, so set the outcome after review as for any run. `allowance` there is the
-  share of the Vibe month, and there is no dollar cost. `summarize.sh` and `cost.sh` read only pi's logs.
+  share of the Vibe month, and `cost_usd` is that share of $150. `summarize.sh` and `cost.sh` read only pi's logs.
 - Exit 3 means Vibe stopped before finishing, a timeout included. There is no automatic retry on another model.
 
 ### The shared Plus allowance

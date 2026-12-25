@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""vibe-budget: print the Vibe plan's use as JSON: percent of the month, percent of the week, when each resets, month's budget. Exits 1 if unreadable."""
+"""vibe-budget: print the Vibe plan's use as JSON: percent of the month, percent of the week, when each resets, the month's limit. Exits 1 if unreadable.
+
+The month is a percent of LIMIT_USD, the user's own limit, not of the plan's larger budget. The week is a percent of the plan's weekly limit."""
 import os, sys
+LIMIT_USD = 150  # from the user, 2026-12-25
+PLAN_BUDGET = 254.83  # what the account reported on 2026-12-25, taken as dollars; used once Mistral drops the field (2027-01-15)
 VENV = os.path.expanduser("~/.local/share/uv/tools/mistral-vibe")
 if os.path.realpath(sys.prefix) != os.path.realpath(VENV): os.execv(f"{VENV}/bin/python", [f"{VENV}/bin/python", *sys.argv])
 import asyncio, json
@@ -10,5 +14,6 @@ r = asyncio.run(HttpBillingGateway().read(api_base="https://api.mistral.ai/v1", 
 b = r.budget and r.budget.vibe_budget
 w = {x.name: x for x in b.windows} if b else {}
 if not {"month", "week"} <= set(w): sys.exit("vibe budget unreadable")
-print(json.dumps({"month": w["month"].usage_percentage, "week": w["week"].usage_percentage,
-                  "month_resets": w["month"].resets_at, "week_resets": w["week"].resets_at, "budget": b.initial_budget}))  # budget: Mistral removes it on 2027-01-15
+spent = w["month"].usage_percentage / 100 * (getattr(b, "initial_budget", None) or PLAN_BUDGET)
+print(json.dumps({"month": spent / LIMIT_USD * 100, "week": w["week"].usage_percentage,
+                  "month_resets": w["month"].resets_at, "week_resets": w["week"].resets_at, "limit_usd": LIMIT_USD}))

@@ -3,7 +3,7 @@
 #
 #   record.sh add <run.pi.jsonl> <start-epoch> <repo-label> [log-label]
 #                                                              append a run's metrics (run.sh does this)
-#   record.sh add-vibe <log-path> <start-epoch> <repo-label> <model> <month-% used | null>
+#   record.sh add-vibe <log-path> <start-epoch> <repo-label> <model> <month-% used | null> <limit-usd>
 #                                                              the same for a Vibe run (run-vibe.sh does this)
 #   record.sh set <id|start-epoch> key=value...               add review outcomes to a record
 #   record.sh show [n]                                         print the last n records (default 10)
@@ -62,15 +62,15 @@ case "${1:-}" in
         }' "$LOG" | tee -a "$RUNS" | jq -r '"recorded \(.id)"'
     ;;
   add-vibe)
-    [ $# -eq 6 ] || {
-      echo "usage: record.sh add-vibe <log-path> <start-epoch> <repo-label> <model> <month-% used | null>" >&2; exit 2; }
-    LOG=$2; START=$3; REPO=$4; MODEL=$5; USED=$6
+    [ $# -eq 7 ] || {
+      echo "usage: record.sh add-vibe <log-path> <start-epoch> <repo-label> <model> <month-% used | null> <limit-usd>" >&2; exit 2; }
+    LOG=$2; START=$3; REPO=$4; MODEL=$5; USED=$6; LIMIT=$7
     END=$(stat -c %Y "$LOG.vibe.jsonl")
     # The last model call's status says whether the provider ended the run; a timeout is not its fault.
     last=$(awk '$2 == "POST" {s = $NF} END {print s + 0}' "$LOG.vibe/proxy.log" 2>/dev/null || echo 0)
     export_json=$(cat "$LOG.vibe/export.json" 2>/dev/null || echo '{}')
     jq -cs --arg log "$(basename "$LOG")" --arg repo "$REPO" --arg model "$MODEL" --argjson x "$export_json" \
-      --argjson start "$START" --argjson end "$END" --argjson used "$USED" --argjson last "$last" '
+      --argjson start "$START" --argjson end "$END" --argjson used "$USED" --argjson limit "$LIMIT" --argjson last "$last" '
       [.[] | select(.type == "effect") | .generationStatus] as $t
       | {
           id: "\($repo)/\($log)@\($start)",
@@ -78,7 +78,8 @@ case "${1:-}" in
           provider: "vibe", model: $model,
           wall_s: ($end - $start), turns: ($x.steps // 0),
           tool_calls: ($t | length), tool_errors: ([$t[] | select(. != "completed")] | length),
-          tokens: ($x.usage.total_tokens // 0), cost_usd: null,
+          tokens: ($x.usage.total_tokens // 0), 
+          cost_usd: (if $used == null then null else ($used * $limit * 100 | round / 10000) end),
           allowance: (if $used == null then null else ($used * 100 | round / 10000) end),
           error: (if $x.outcome == "finished" or $last < 400 then null
                   elif $last == 429 then "rate_limit" else "other" end)

@@ -279,7 +279,7 @@ if args[:1] == ["--window"]:
         week_end = datetime.fromisoformat(vibe["week_resets"].replace("Z", "+00:00"))
         vibe_week, vibe_month = float(vibe["week"]), float(vibe["month"])
         print(f"{'vibe week':12} {vibe_week:5.1f}% of the Vibe week's limit used (stop at 80%, resets {week_end:%d %b %H:%M} UTC)")
-        print(f"{'vibe month':12} {vibe_month:5.1f}% of the Vibe allowance used "
+        print(f"{'vibe month':12} {vibe_month:5.1f}% of the Vibe allowance used, of ${vibe['limit_usd']} "
               f"(pace budget to now {to_now:.1f}%, by end of today {by_tonight:.1f}%; resets {end:%d %b %H:%M} UTC)")
     except Exception as e:
         print(f"vibe usage unavailable ({type(e).__name__}); don't launch Vibe runs")
