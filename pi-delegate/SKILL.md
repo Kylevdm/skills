@@ -1,6 +1,6 @@
 ---
 name: pi-delegate
-description: Delegate coding work to cheaper models through pi inside pi-jail (or Mistral Vibe inside vibe-jail), while Claude stays the orchestrator that plans, briefs, reviews every diff, runs the gates and commits. Use when the user says "delegate #N", "send #N to pi", "delegate to gpt/glm/kimi/vibe", "bake off #N", "delegate spec #N" or a whole map's tickets, "pi-jail", "hold the PR", or asks to hand an issue, fix, test-writing job or second-opinion review to another model to save Claude usage. Also use when deciding unprompted whether a task should be delegated or done directly.
+description: Delegate coding work to cheaper models through pi inside pi-jail (or Mistral Vibe inside vibe-jail, or Claude Sonnet inside claude-jail), while Claude stays the orchestrator that plans, briefs, reviews every diff, runs the gates and commits. Use when the user says "delegate #N", "send #N to pi", "delegate to gpt/glm/kimi/vibe/sonnet", "bake off #N", "delegate spec #N" or a whole map's tickets, "pi-jail", "hold the PR", or asks to hand an issue, fix, test-writing job or second-opinion review to another model to save Claude usage. Also use when deciding unprompted whether a task should be delegated or done directly.
 ---
 
 # pi delegation
@@ -23,6 +23,7 @@ conversation's context, or when it is security-critical.
 | "delegate #N" / "send #N to pi" | Full route below, model from the roster |
 | "delegate #N to gpt / glm / kimi" | Same, with that model |
 | "delegate #N to vibe / mistral" | Same, with `vibe/mistral-5-0-flash`; see "Mistral Vibe" |
+| "delegate #N to sonnet" | Same, with `claude/claude-sonnet-5-6`; see "Claude Sonnet trial" |
 | "bake off #N" | Several models on the same brief in parallel; compare side by side |
 | "delegate spec #N" / "delegate the map" / a list of tickets | Batch route: [references/batch.md](references/batch.md) |
 | "do #N yourself" | No delegation |
@@ -33,22 +34,25 @@ conversation's context, or when it is security-critical.
 
 | Work | Model |
 |---|---|
-| General fixes (default) | `opencode-go/glm-5.3` (Go, $200 promotion) |
+| Small and medium features and fixes, low or medium risk (default) | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
+| The step up from DeepSeek: it fell short, or the ticket is awkward but not large | `opencode-go/glm-5.3` (Go, $200 promotion) |
 | Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (ChatGPT Plus quota, two accounts) |
-| Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/kimi-k3.1-pro` (Go, $60) |
-| Medium (M) features and fixes, low or medium risk | `opencode-go/deepseek-v4.1-flash` (Go, $100; from the user, 2026-12-18: 4 of 4 M features merged as delivered) |
-| Large (L) or complex tickets, not high risk | `openai/gpt-6.3-astra` or `openai-plus2/gpt-6.3-astra` as a scored trial (from the user, 2026-12-18); gpt-6.2-sol is the fallback |
+| Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
+| Large (L) or complex tickets, not high risk | `claude/claude-sonnet-5-6` as a five-ticket trial (see "Claude Sonnet trial"); gpt-6.2-sol is the fallback |
 | High-risk or protect-listed tickets | gpt-6.2-sol, with an astra review |
 | Cheap sweeps and extra reviews | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | Throwaway prototypes | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 
 **OpenCode Go resumed (from the user, 2026-12-03)** after a pause from 2026-11-29. The user gave
 these monthly limits that day: Kimi K3.1 Pro $60, GLM-5.3 $200, Qwen3.7 Plus $60, DeepSeek V4.1
-Flash $100 (recorded in [assets/go-limits.tsv](assets/go-limits.tsv)). Kimi K3.1 Pro
-replaces kimi-k2.7-code for mechanical work; it is new, so record its outcomes carefully and show the
-user the numbers after 5 runs. On 2026-12-03 the user dropped Hy4 from the roster ("Ditch it");
+Flash $100 (recorded in [assets/go-limits.tsv](assets/go-limits.tsv)). On 2026-12-03 the user dropped Hy4 from the roster ("Ditch it");
 prototypes go to deepseek-v4.1-flash. Qwen3.7 Plus
 stays off the roster (weak implementation, dropped 2026-10-25) unless the user asks.
+
+**Roster revised (from the user, 2026-12-25)** after a private benchmark on real merged work, one run per
+model and task, so only the large gaps count. DeepSeek V4.1 Flash, GLM-5.3 and Kimi K3.1 Pro each solved
+all five standard tasks, for 0.12%, 0.93% and 3.04% of the Go month. So DeepSeek took over mechanical work from
+Kimi, whose code was also the hardest to maintain, and small general work from GLM. Kimi keeps its council seat.
 
 - Reviews: the primary safety reviewer is a Plus model that didn't write the code, so nothing grades
   itself: `openai/gpt-6.3-astra` reviews gpt-6.2-sol's work, and gpt-6.2-sol reviews astra's (and
@@ -69,7 +73,7 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   Pro, MiMo Pro, Claude Haiku. They use the allowance four times faster than a $60 model.
   GLM-5.3 is normally $15 too, but has a **$200 promotional limit** (from the user, 2026-11-26; end
   date not known), so use it heavily while that lasts. When the promotion ends, set it back to 15
-  in go-limits.tsv and move the general-fix default to `opencode-go/glm-5.3-flash` ($60). The luna
+  in go-limits.tsv and give its roster row to `opencode-go/glm-5.3-flash` ($60). The luna
   model is also on ChatGPT Plus, so use it only as `openai/gpt-6-luna`.
   `scripts/run.sh` refuses all of these; `PI_DELEGATE_ALLOW_LOW_LIMIT=1` overrides when the user asked.
 - **Two ChatGPT Plus accounts** (from the user, 2026-12-04): `openai` and `openai-plus2` are
@@ -124,6 +128,31 @@ below is the same: brief, worktree, `scripts/run.sh <worktree> vibe/mistral-5-0-
   share of the Vibe month, and `cost_usd` is that share of $150. `summarize.sh` and `cost.sh` read only pi's logs.
 - Exit 3 means Vibe stopped before finishing, a timeout included. There is no automatic retry on another model.
 
+### Claude Sonnet trial
+
+`claude/claude-sonnet-5-6` runs on the user's own Claude plan, through Claude Code in `claude-jail` (from the
+user, 2026-12-25). The route is the same: brief, worktree, `scripts/run.sh <worktree>
+claude/claude-sonnet-5-6 <brief> [log-name]`, full review.
+
+- **Why a trial:** in the user's benchmark it solved 3 of 4 harder tasks, where gpt-6.2-sol solved 2, one run each.
+  But a Claude model made the final quality rulings, sol's stricter reading was much less kind, and the Claude
+  allowance it used was not recorded. Delegation exists to save that allowance.
+- **Five tickets, then stop** and show the user the numbers: outcome, defects, minutes, and both Claude windows. Only
+  large or complex tickets that aren't high risk or protect-listed. It delivers the ticket, so the rule
+  under "Trying new models" about running beside a roster model doesn't apply. Other large tickets go to sol.
+- **A Plus model reviews it, never only Claude:** `gpt-6.3-astra` or gpt-6.2-sol, as well as your own review. Verify a
+  finding with a running test or the exact code before you dismiss it.
+- **Record it** with `role=trial-implement`, and set the outcome after review. The record holds
+  `claude_5h_points` and `claude_week_points`: how far each window moved during the run, in whole points. Every other
+  Claude session moves them too, yours included, so do nothing else on the plan meanwhile if you can.
+  `cost_usd` is list price; the plan is flat-rate. The other scripts that read logs (`summarize.sh`, `cost.sh`) read only pi's.
+- **Limits:** `run.sh` refuses when either Claude window is 75% used or unreadable. It checks before the run only.
+  A run is capped at 45 minutes and 1300 MB (`CLAUDE_MINUTES`, `CLAUDE_MEMORY`). When it refuses, use sol or wait.
+- **Other Claude models only when the user asks** (`CLAUDE_ALLOW_MODEL=1`). Keep Haiku off hard tickets: it solved 3 of 4,
+  but quality review blocked all three.
+- Exit 3 means it stopped before finishing. There is no automatic retry on another model.
+- After changing `run-claude.sh` or `record.sh`, run `scripts/test-run-claude.sh`; it makes no model call.
+
 ### The shared Plus allowance
 
 From December 2026 each Plus account has **one allowance for ChatGPT and Codex**, with a 5-hour and a
@@ -142,7 +171,7 @@ with the user, 2026-12-20 (the 10-point threshold is a starting guess):
   and wait for Plus if they must.
 - **Spend astra carefully.** gpt-6.3-astra's listed token rate is 4x gpt-6.2-sol's
   ([pricing](https://learn.chatgpt.com/docs/pricing.md), read 2026-12-20). Keep it for reviews of
-  sol's work and the large-ticket trial, with sol as the fallback. Orchestrating from Codex uses the
+  sol's and Sonnet's work. Orchestrating from Codex uses the
   same allowance.
 
 ### The Go allowance
@@ -185,11 +214,11 @@ trial:
 - After 5+ benchmark records for a task type, show the user the numbers and let them decide whether
   it joins the roster for that task type. Edit the roster table only on their say-so.
 
-Current trial group (from 2026-10-20, revised 2026-11-26): `openai/gpt-6.3-astra` for implementation
-(large and design-heavy, against gpt-6.2-sol; astra's reviews joined the roster on 2026-10-21 at the
-user's say-so, as gpt-6-astra), and on Go `glm-5.3-flash` for implementation (shadowing glm-5.3 now that glm-5.2 is
+Current trial group (from 2026-10-20, revised 2026-12-25): `claude/claude-sonnet-5-6` for large tickets (above). It
+takes the place of `openai/gpt-6.3-astra`, which now only reviews (its reviews joined the roster on 2026-10-21 at the
+user's say-so, as gpt-6-astra). On Go, `glm-5.3-flash` for implementation (shadowing glm-5.3 now that glm-5.2 is
 retired; 63% on the DeepSWE leaderboard against glm-5.2's 44%, at a fraction of the cost; it is the
-fallback default when glm-5.3's promotion ends) and `mimo-v2.6-flash` (general,
+fallback for glm-5.3 when its promotion ends) and `mimo-v2.6-flash` (general,
 fix-ups and mechanical; watch its wall time). Dropped 2026-10-25 at the user's say-so:
 `qwen3.7-plus` (weak implementation), `minimax-m3` and `glm-5.3-flash` as reviewers (below
 deepseek-v4.1-flash for more allowance), `step-5-preview` (its $60 promotion ended; now $15),
@@ -434,8 +463,8 @@ trial (`PROVISIONAL_MODELS` in bench.sh) also get their smaller cells in
   stays outside behind a proxy that passes only the chosen model's calls. pi's command gate doesn't
   run there; having no network, no credentials and a read-only git directory does that job. After
   changing it, run `jail/test-vibe-jail.sh`. Never run `vibe` outside it on delegated work.
-- `claude-jail` does the same for Claude Code, for benchmark contestants only: it isn't on the roster and `run.sh`
-  doesn't use it. Its proxy also refuses the API's own web tools, URL sources and MCP servers, since those would
+- `claude-jail` does the same for Claude Code, for the Sonnet trial and benchmark contestants. Never run `claude` outside it
+  on delegated work. Its proxy also refuses the API's own web tools, URL sources and MCP servers, since those would
   reach the internet from a jail without a network. After changing it, run `jail/test-claude-jail.sh`.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.

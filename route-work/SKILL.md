@@ -13,14 +13,15 @@ and one the owner gets to make.
 | Protect-listed or security-critical code | **Ask the owner** which lane, with your recommendation |
 | Planning, rulings, specs, owner dialogue, chairing a council | Main session |
 | Code, tests, fixes, prototypes, follow-up fixes from review | pi via `pi-delegate` |
-| Small code change (under about 150 lines, not protect-listed) | Haiku subagent (Agent tool, model `haiku`) |
+| Small code change (under about 150 lines, straightforward, not protect-listed) | Haiku subagent (Agent tool, model `haiku`) |
+| Large or complex ticket, not high risk or protect-listed | Claude Sonnet in `claude-jail`, a five-ticket trial via `pi-delegate` |
 | Coordination chores: filing issues, clustering findings, wiki updates, small maps | Haiku subagent |
 | Gate runs | Haiku subagent via `gate-run` |
 | Review of a pi or Haiku diff | Fresh Opus session via `review-delegated` |
 | Reading code for notes, merging | Background Claude subagent |
 
-A Claude subagent or fork writing code is not delegation. Build work goes to pi or, when small,
-to Haiku.
+A Claude subagent or fork writing code is not delegation. Build work goes through `pi-delegate` or, when small,
+to Haiku. The Sonnet trial is a jailed run, never a subagent.
 
 ## Picking the pi model and account
 

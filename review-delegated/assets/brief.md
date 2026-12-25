@@ -4,7 +4,7 @@ Load the `review-delegated` skill and follow its Reviewer section.
 
 - Worktree: `<absolute path>` (read-only)
 - Branch and SHA: `<branch>` at `<sha>`
-- Written by: `<pi model | Haiku>` from brief `<path>`
+- Written by: `<pi model | Sonnet | Haiku>` from brief `<path>`
 - What it should do: `<issue/spec URL or path>`; acceptance items `<list or pointer>`
 - Safety properties to probe, each already seen red by the orchestrator. Probe for what the table misses:
 

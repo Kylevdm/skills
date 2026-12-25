@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# record.sh: the delegation benchmark, one anonymised record per pi or Vibe run.
+# record.sh: the delegation benchmark, one anonymised record per pi, Vibe or Claude Code run.
 #
 #   record.sh add <run.pi.jsonl> <start-epoch> <repo-label> [log-label]
 #                                                              append a run's metrics (run.sh does this)
 #   record.sh add-vibe <log-path> <start-epoch> <repo-label> <model> <month-% used | null> <limit-usd>
 #                                                              the same for a Vibe run (run-vibe.sh does this)
+#   record.sh add-claude <log-path> <start-epoch> <repo-label> <model> <5-hour points | null> <week points | null>
+#                                                              the same for a Claude Code run (run-claude.sh does this)
 #   record.sh set <id|start-epoch> key=value...               add review outcomes to a record
 #   record.sh show [n]                                         print the last n records (default 10)
 #
@@ -85,6 +87,35 @@ case "${1:-}" in
                   elif $last == 429 then "rate_limit" else "other" end)
         }' "$LOG.vibe.jsonl" | tee -a "$RUNS" | jq -r '"recorded \(.id)"'
     ;;
+  add-claude)
+    [ $# -eq 7 ] || {
+      echo "usage: record.sh add-claude <log-path> <start-epoch> <repo-label> <model> <5-hour points | null> <week points | null>" >&2; exit 2; }
+    LOG=$2; START=$3; REPO=$4; MODEL=$5; H5=$6; D7=$7
+    END=$(stat -c %Y "$LOG.claude.jsonl")
+    # The status of the last forwarded model call, as for Vibe. Lines read: time POST path model status 5h= 7d=; the jail's own refusals are skipped.
+    last=$(awk '$2 == "POST" && $4 != "REFUSED" && $5 ~ /^[0-9]+$/ {s = $5} END {print s + 0}' "$LOG.claude/proxy.log" 2>/dev/null || echo 0)
+    # allowance stays null: it means a share of a month, which the Claude plan doesn't have. cost_usd is list price.
+    jq -cRn --arg log "$(basename "$LOG")" --arg repo "$REPO" --arg model "$MODEL" \
+      --argjson start "$START" --argjson end "$END" --argjson h5 "$H5" --argjson d7 "$D7" --argjson last "$last" '
+      [inputs | fromjson?] as $e
+      | ([$e[] | select(.type == "result")] | last) as $r
+      | [$e[] | select(.type == "assistant" or .type == "user") | .message.content | arrays | .[]] as $c
+      | ([$e[] | select(.type == "assistant") | {(.message.id): (.message.usage // {})}] | add // {}) as $use
+      | {
+          id: "\($repo)/\($log)@\($start)",
+          started: ($start | todate), repo: $repo, log: $log,
+          provider: "claude", model: $model,
+          wall_s: ($end - $start), turns: ($use | length),
+          tool_calls: ([$c[] | select(.type == "tool_use")] | length),
+          tool_errors: ([$c[] | select(.type == "tool_result" and .is_error == true)] | length),
+          tokens: (if $r then [$r.modelUsage // {} | .[] | .inputTokens, .outputTokens, .cacheReadInputTokens, .cacheCreationInputTokens | . // 0] | add // 0
+                   else [$use[] | .input_tokens, .output_tokens, .cache_read_input_tokens, .cache_creation_input_tokens | . // 0] | add // 0 end),
+          cost_usd: (if $r then ($r.total_cost_usd // 0 | . * 10000 | round / 10000) else null end),
+          allowance: null, claude_5h_points: $h5, claude_week_points: $d7,
+          error: (if ($r and ($r.is_error | not)) or $last < 400 then null
+                  elif $last == 429 then "rate_limit" else "other" end)
+        }' "$LOG.claude.jsonl" | tee -a "$RUNS" | jq -r '"recorded \(.id)"'
+    ;;
   set)
     [ $# -ge 3 ] || { echo "usage: record.sh set <id> key=value..." >&2; exit 2; }
     ID=$2; shift 2
@@ -120,5 +151,5 @@ case "${1:-}" in
     tail -n "${2:-10}" "$RUNS" | jq -c .
     ;;
   *)
-    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

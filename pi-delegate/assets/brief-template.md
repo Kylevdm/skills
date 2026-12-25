@@ -29,9 +29,19 @@ when the reading is stale (ha_spark/energy/supply_guard.py:88); do not add a fal
 proceeds". If the fix seems to require relaxing one, stop and explain why in your final message
 instead of relaxing it.>
 
+## Edge cases to handle
+<Keep the lines that fit the inputs this change reads, and say what should happen for each: which error
+type, which fallback, or "can't occur, because …". Delete the rest. Hidden faults in otherwise passing
+work have mostly been here.>
+- Numbers: huge integers (`10**400` overflows a float), infinity, NaN, zero, negative, exact limits, rounding.
+- Dates and times: extreme years, missing timezone, clock changes, the ends of a range.
+- Wrong types and shapes: null, text where a number belongs, a list where an object belongs, a missing key.
+- Empty input: an empty string, an empty flag value, no rows, sources that don't overlap.
+- Interruption: cancelled or stopped part-way, twice in a row, between a delete and its replacement.
+
 ## Done means
 - <Behaviour that must now hold.>
-- Tests: add or update tests that pin the new behaviour AND the preserved safety properties above.
+- Tests: add or update tests that pin the new behaviour AND the preserved safety properties and edge cases above.
   Do not delete or weaken existing assertions.
 - Gates, all passing: `<lint cmd>`, `<typecheck cmd>`, `<test cmd>`.
 - Checks the jail can't run, which the orchestrator runs instead: <each one, such as tests that need
