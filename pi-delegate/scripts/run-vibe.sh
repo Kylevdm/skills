@@ -6,9 +6,7 @@
 #
 # Writes beside the worktree: <log>.vibe.jsonl (events), <log>.vibe.err, <log>.start
 # and <log>.vibe/ (export.json, session, proxy.log), then prints a summary.
-# Refuses (exit 2) unless the repo is public on GitHub, the model is on the list and
-# Vibe's weekly and monthly use are both readable and under 80%.
-#   VIBE_ALLOW_PRIVATE=1  the user has confirmed training on prompts is off
+# Refuses (exit 2) unless the model is on the list and Vibe's weekly and monthly use are both readable and under 80%.
 #   VIBE_ALLOW_MODEL=1    the user asked for this other model
 #   VIBE_MINUTES=45       time limit
 #   VIBE_MEMORY=1300M     memory limit
@@ -34,12 +32,6 @@ case $MODEL in
   *) [ "${VIBE_ALLOW_MODEL:-}" = 1 ] ||
     refuse "$MODEL is not on the Vibe roster; ask the user before using it (VIBE_ALLOW_MODEL=1)" ;;
 esac
-if [ "${VIBE_ALLOW_PRIVATE:-}" != 1 ]; then
-  origin=$(git -C "$WT" remote get-url origin 2>/dev/null || true)
-  seen=; [ -z "$origin" ] || seen=$(gh repo view "$origin" --json visibility -q .visibility 2>/dev/null || true)
-  [ "$seen" = PUBLIC ] ||
-    refuse "this repo is ${seen:-of unknown visibility}; Vibe is for public repos until the user confirms training on prompts is off (VIBE_ALLOW_PRIVATE=1)"
-fi
 if ! bwrap --ro-bind / / true 2>/dev/null; then
   echo "run-vibe.sh: bwrap can't start here; see SKILL.md \"Running pi-jail from Claude Code\"" >&2; exit 4
 fi

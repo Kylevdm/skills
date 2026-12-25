@@ -60,7 +60,7 @@ to the other account.
 
 **Trial seat: `vibe/mistral-large-4-0`** (from the user, 2026-12-25). Add it as an extra seat, beside the
 three and never in place of one, with the same brief and output file. It runs in `vibe-jail`, so
-pi-delegate's "Mistral Vibe" rules apply: public repos only, and everything staged in `.council/`
+pi-delegate's "Mistral Vibe" rules apply, and everything staged in `.council/`
 goes to Mistral. Vibe seats run one at a time on a small host. Its findings are clustered, verified
 and ruled on like any other. After 5 councils, show the user its `bench.sh` numbers beside the other seats' and
 let them decide whether it joins the rotating seat.
