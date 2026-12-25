@@ -31,7 +31,13 @@ window
 check "recorded use counts DeepSeek's peak hours twice" 0 "7.0% in 7 days"
 echo '{}' >"$tmp/usage.json"; window
 check "an unexpected reply fails" 1 "account usage unavailable"
-unset PI_DELEGATE_GO_USAGE; window
+echo '{"month":12.5,"week":40,"month_resets":"2027-01-03T12:00:00Z","week_resets":"2026-12-24T16:00:00Z"}' >"$tmp/vibe.json"
+export PI_DELEGATE_VIBE_USAGE=$tmp/vibe.json; window
+check "Vibe's month is paced, even when Go is unreadable" 1 "vibe month    12.5% of the Vibe allowance used (pace budget to now 50.0%"
+check "Vibe's week is a share of its own limit" 1 "vibe week     40.0% of the Vibe week's limit"
+echo '{}' >"$tmp/vibe.json"; window
+check "an unexpected Vibe reply gives no figure" 1 "vibe usage unavailable"
+unset PI_DELEGATE_GO_USAGE PI_DELEGATE_VIBE_USAGE; window
 check "no saved key fails" 1 "account usage unavailable"
 if grep -qE '^this month|pace budget' <<<"$out"; then echo "FAIL a failure must not print a pace"; fail=1; else echo "ok   a failure prints no pace for run.sh to read"; fi
 exit $fail

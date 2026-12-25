@@ -13,7 +13,8 @@
 #   VIBE_MINUTES=45       time limit
 #   VIBE_MEMORY=1300M     memory limit
 # Exit 3: vibe ended without finishing. Exit 4: bwrap can't start here.
-# No benchmark record is written: record.sh reads only pi's logs.
+# Adds a benchmark record, like run.sh. Its allowance is how far the account's month moved
+# during the run, so other Vibe use at the same time counts too.
 set -euo pipefail
 
 [ $# -ge 3 ] && [ $# -le 4 ] || {
@@ -60,9 +61,14 @@ echo "model: vibe/$MODEL   outcome: $outcome   exit: $status   wall: $((wall / 6
 jq -r '"steps: \(.steps // 0)   tokens: \(.usage.total_tokens // 0)"' "$LOG.vibe/export.json" 2>/dev/null || true
 jq -rs '[.[] | select(.type == "effect") | .generationStatus] | "tool calls: \(length)   not completed: \(map(select(. != "completed")) | length)"' "$LOG.vibe.jsonl" || true
 sleep 10   # the account's figure lags a little
+used=null
 if after=$(vibe-budget 2>/dev/null); then
   jq -rn --argjson b "$before" --argjson a "$after" '"allowance: \($a.month - $b.month | . * 1000 | round / 1000)% of the Vibe month   now: week \($a.week | . * 10 | round / 10)%, month \($a.month | . * 10 | round / 10)%"'
+  used=$(jq -n --argjson b "$before" --argjson a "$after" '$a.month - $b.month | if . < 0 then null else . end')
 else echo "allowance: unreadable after the run"; fi
+REPO=$(basename "$(dirname "$(git -C "$WT" rev-parse --path-format=absolute --git-common-dir)")")
+"$(dirname "$0")/record.sh" add-vibe "$LOG" "$start" "$REPO" "$MODEL" "$used" ||
+  echo "run-vibe.sh: benchmark record failed; add it with record.sh add-vibe" >&2
 echo; echo "final message:"
 jq -rs '[.[] | select(.type == "message" and .role == "assistant") | [.content[]? | select(.type == "text") | .text] | add] | last // "(none)"' "$LOG.vibe.jsonl" || true
 if [ "$status" -ne 0 ] || [ "$outcome" != finished ]; then
