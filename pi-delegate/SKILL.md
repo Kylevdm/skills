@@ -107,6 +107,10 @@ below is the same: brief, worktree, `scripts/run.sh <worktree> vibe/mistral-5-0-
 - **Public repos only**, until the user confirms that training on prompts is off in their Mistral
   account. `run.sh` checks the repo on GitHub and refuses otherwise. `VIBE_ALLOW_PRIVATE=1` is for after that
   confirmation. The brief goes to Mistral too, so scrub it as if it were public.
+- **Two more models** (from the user, 2026-12-25), on the same allowance and under the same rules:
+  - `vibe/deepseek-v4-1-flash-1017`: DeepSeek V4.1 Flash hosted by Mistral. Use it for the work the
+    roster gives `opencode-go/deepseek-v4.1-flash` when Go is over its pace or near a cap.
+  - `vibe/mistral-large-4-0`: only as a trial reviewer on a council (see the `council` skill).
 - **Other Vibe models only when the user asks** (`VIBE_ALLOW_MODEL=1`).
 - **Limits:** `run.sh` refuses at 80% of Vibe's week or month, or when `vibe-budget` can't read them.
   It caps a run at 45 minutes and 1300 MB (`VIBE_MINUTES`, `VIBE_MEMORY`). Runs share the machine's

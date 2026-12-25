@@ -28,8 +28,11 @@ MINUTES=${VIBE_MINUTES:-45}
 for c in vibe-jail vibe-budget; do
   command -v "$c" >/dev/null || refuse "$c is not installed; run jail/install.sh"
 done
-[ "$MODEL" = mistral-5-0-flash ] || [ "${VIBE_ALLOW_MODEL:-}" = 1 ] ||
-  refuse "only mistral-5-0-flash is on the roster; ask the user before using $MODEL (VIBE_ALLOW_MODEL=1)"
+case $MODEL in
+  mistral-5-0-flash | deepseek-v4-1-flash-1017 | mistral-large-4-0) ;;
+  *) [ "${VIBE_ALLOW_MODEL:-}" = 1 ] ||
+    refuse "$MODEL is not on the Vibe roster; ask the user before using it (VIBE_ALLOW_MODEL=1)" ;;
+esac
 if [ "${VIBE_ALLOW_PRIVATE:-}" != 1 ]; then
   origin=$(git -C "$WT" remote get-url origin 2>/dev/null || true)
   seen=; [ -z "$origin" ] || seen=$(gh repo view "$origin" --json visibility -q .visibility 2>/dev/null || true)
