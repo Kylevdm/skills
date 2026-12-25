@@ -63,8 +63,7 @@ stays off the roster (weak implementation, dropped 2026-10-25) unless the user a
   plain `deepseek-v4.1-flash` (from the user, 2026-12-19). Keep it out of `go-limits.tsv`, so
   `run.sh` refuses it.
   **Never** a `*-contributor` Go model (Muse Spark and similar): its terms let the vendor train on
-  every prompt and completion, so the brief and the code would leave your control. The one exception
-  is Mistral Vibe on public repos (below).
+  every prompt and completion, so the brief and the code would leave your control.
 - **Avoid unless asked:** any Go model with a $15 monthly limit (see
   [assets/go-limits.tsv](assets/go-limits.tsv)): Kimi K3, Grok 4.7, Qwen3.8 Max, DeepSeek V4
   Pro, MiMo Pro, Claude Haiku. They use the allowance four times faster than a $60 model.
@@ -104,9 +103,9 @@ below is the same: brief, worktree, `scripts/run.sh <worktree> vibe/mistral-5-0-
   gpt-6.2-sol also solved 2 of the 4. One Claude review and fix round repaired every finding but solved
   no further task, and the review cost more at list price than sol's whole run, so give hard tickets
   to sol while its quota lasts.
-- **Public repos only**, until the user confirms that training on prompts is off in their Mistral
-  account. `run.sh` checks the repo on GitHub and refuses otherwise. `VIBE_ALLOW_PRIVATE=1` is for after that
-  confirmation. The brief goes to Mistral too, so scrub it as if it were public.
+- **Private repos are fine** (from the user, 2026-12-25: training on prompts is now off in their Mistral
+  account). The code and the brief still go to Mistral, so keep secrets and household details out. On another
+  Mistral account, check that setting first.
 - **Two more models** (from the user, 2026-12-25), on the same allowance and under the same rules:
   - `vibe/deepseek-v4-1-flash-1017`: DeepSeek V4.1 Flash hosted by Mistral. Use it for the work the
     roster gives `opencode-go/deepseek-v4.1-flash` when Go is over its pace or near a cap.
