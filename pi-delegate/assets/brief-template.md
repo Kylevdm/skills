@@ -15,7 +15,9 @@ file doesn't say: test layout, naming, error-handling idiom.>
 <Live payloads, API response shapes, log excerpts, the line numbers you already found. Say where
 each came from. Omit the section if there is none.
 Cite `file:line` for every statement about what the existing code does, after reading that line; a
-statement you can't cite goes in as a question for the delegate to check.>
+statement you can't cite goes in as a question for the delegate to check.
+For every wire layout, add up its bytes and write the total beside the frame's limit (8 for classic CAN);
+a layout that doesn't fit goes in as an open question, with "leave it out" as the instruction.>
 
 ## Scope
 - Change: <files/modules expected to change>.
