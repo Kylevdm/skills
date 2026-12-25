@@ -426,6 +426,9 @@ trial (`PROVISIONAL_MODELS` in bench.sh) also get their smaller cells in
   stays outside behind a proxy that passes only the chosen model's calls. pi's command gate doesn't
   run there; having no network, no credentials and a read-only git directory does that job. After
   changing it, run `jail/test-vibe-jail.sh`. Never run `vibe` outside it on delegated work.
+- `claude-jail` does the same for Claude Code, for benchmark contestants only: it isn't on the roster and `run.sh`
+  doesn't use it. Its proxy also refuses the API's own web tools, URL sources and MCP servers, since those would
+  reach the internet from a jail without a network. After changing it, run `jail/test-claude-jail.sh`.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.
 - pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,

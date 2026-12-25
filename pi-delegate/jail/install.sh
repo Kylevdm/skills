@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install pi-jail, vibe-jail, vibe-budget, the pi guard extensions and the protect lists from this directory.
+# Install pi-jail, vibe-jail, claude-jail, vibe-budget, the pi guard extensions and the protect lists from this directory.
 #
 #   pi-delegate/jail/install.sh [--force]
 #
@@ -27,7 +27,7 @@ put() { # src dest mode
   install -m "$3" "$1" "$2"
 }
 
-for f in pi-jail vibe-jail vibe-budget; do put "$SRC/$f" "$HOME/.local/bin/$f" 755; done
+for f in pi-jail vibe-jail claude-jail vibe-budget; do put "$SRC/$f" "$HOME/.local/bin/$f" 755; done
 for f in "$SRC"/extensions/*.ts; do put "$f" "$HOME/.pi/agent/extensions/$(basename "$f")" 644; done
 for f in "$SRC"/protect/*; do put "$f" "$HOME/.config/pi-jail/protect/$(basename "$f")" 644; done
 
