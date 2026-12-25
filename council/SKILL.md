@@ -53,9 +53,17 @@ median allowance per model and task; council records are `task=spec-review`.
 Check the Go window by pi-delegate's launch rule: `bench.sh --window` plus an estimate per Go seat
 (its `spec-review` median allowance, or 5% without data) stays within the month's pace budget and the hard caps. A Go seat that doesn't
 fit moves to `openai/gpt-6.2-sol` when sol isn't seated already, and otherwise waits.
+If the DeepSeek seat is the one that doesn't fit, run it as `vibe/deepseek-v4-1-flash-1017` first.
 There are two ChatGPT Plus accounts, `openai` and `openai-plus2` (see pi-delegate "Roster"): when
 two Plus models sit, run them on different accounts, and a Plus seat that hits a rate limit moves
 to the other account.
+
+**Trial seat: `vibe/mistral-large-4-0`** (from the user, 2026-12-25). Add it as an extra seat, beside the
+three and never in place of one, with the same brief and output file. It runs in `vibe-jail`, so
+pi-delegate's "Mistral Vibe" rules apply: public repos only, and everything staged in `.council/`
+goes to Mistral. Vibe seats run one at a time on a small host. Its findings are clustered, verified
+and ruled on like any other. After 5 councils, show the user its `bench.sh` numbers beside the other seats' and
+let them decide whether it joins the rotating seat.
 
 **Claude seat (optional).** Add a background Claude subagent as an extra seat only when the
 document turns on context that can't be copied into `.council/` (live system data, a judgement

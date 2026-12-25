@@ -13,7 +13,8 @@
 #   VIBE_MINUTES=45       time limit
 #   VIBE_MEMORY=1300M     memory limit
 # Exit 3: vibe ended without finishing. Exit 4: bwrap can't start here.
-# No benchmark record is written: record.sh reads only pi's logs.
+# Adds a benchmark record, like run.sh. Its allowance is how far the account's month moved
+# during the run, so other Vibe use at the same time counts too.
 set -euo pipefail
 
 [ $# -ge 3 ] && [ $# -le 4 ] || {
@@ -28,8 +29,11 @@ MINUTES=${VIBE_MINUTES:-45}
 for c in vibe-jail vibe-budget; do
   command -v "$c" >/dev/null || refuse "$c is not installed; run jail/install.sh"
 done
-[ "$MODEL" = mistral-5-0-flash ] || [ "${VIBE_ALLOW_MODEL:-}" = 1 ] ||
-  refuse "only mistral-5-0-flash is on the roster; ask the user before using $MODEL (VIBE_ALLOW_MODEL=1)"
+case $MODEL in
+  mistral-5-0-flash | deepseek-v4-1-flash-1017 | mistral-large-4-0) ;;
+  *) [ "${VIBE_ALLOW_MODEL:-}" = 1 ] ||
+    refuse "$MODEL is not on the Vibe roster; ask the user before using it (VIBE_ALLOW_MODEL=1)" ;;
+esac
 if [ "${VIBE_ALLOW_PRIVATE:-}" != 1 ]; then
   origin=$(git -C "$WT" remote get-url origin 2>/dev/null || true)
   seen=; [ -z "$origin" ] || seen=$(gh repo view "$origin" --json visibility -q .visibility 2>/dev/null || true)
@@ -57,9 +61,14 @@ echo "model: vibe/$MODEL   outcome: $outcome   exit: $status   wall: $((wall / 6
 jq -r '"steps: \(.steps // 0)   tokens: \(.usage.total_tokens // 0)"' "$LOG.vibe/export.json" 2>/dev/null || true
 jq -rs '[.[] | select(.type == "effect") | .generationStatus] | "tool calls: \(length)   not completed: \(map(select(. != "completed")) | length)"' "$LOG.vibe.jsonl" || true
 sleep 10   # the account's figure lags a little
+used=null
 if after=$(vibe-budget 2>/dev/null); then
   jq -rn --argjson b "$before" --argjson a "$after" '"allowance: \($a.month - $b.month | . * 1000 | round / 1000)% of the Vibe month   now: week \($a.week | . * 10 | round / 10)%, month \($a.month | . * 10 | round / 10)%"'
+  used=$(jq -n --argjson b "$before" --argjson a "$after" '$a.month - $b.month | if . < 0 then null else . end')
 else echo "allowance: unreadable after the run"; fi
+REPO=$(basename "$(dirname "$(git -C "$WT" rev-parse --path-format=absolute --git-common-dir)")")
+"$(dirname "$0")/record.sh" add-vibe "$LOG" "$start" "$REPO" "$MODEL" "$used" "$(jq .limit_usd <<<"$before")" ||
+  echo "run-vibe.sh: benchmark record failed; add it with record.sh add-vibe" >&2
 echo; echo "final message:"
 jq -rs '[.[] | select(.type == "message" and .role == "assistant") | [.content[]? | select(.type == "text") | .text] | add] | last // "(none)"' "$LOG.vibe.jsonl" || true
 if [ "$status" -ne 0 ] || [ "$outcome" != finished ]; then

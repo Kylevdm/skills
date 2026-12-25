@@ -3,7 +3,7 @@
 #
 #   bench.sh [--since YYYY-MM-DD] [--role implement|review|...]   per model, task type and size
 #   bench.sh --matrix [--no-baseline]                             score per size x risk, best models first
-#   bench.sh --window                                             Go allowance used, from the account
+#   bench.sh --window                                             Go and Vibe allowance used, from the accounts
 #   bench.sh --export-baseline                                    rewrite assets/baseline.tsv from local runs
 #   bench.sh --groups                                             runs on the same diff and brief, side by side
 #
@@ -23,7 +23,8 @@
 # runs, one less for each local run in that cell, so a new install starts from
 # the maintainer's numbers and its own runs take over.
 # The reports count only runs recorded through run.sh / record.sh. --window asks
-# OpenCode for the account's own usage, with the Go key pi has saved.
+# OpenCode for the account's own usage, with the Go key pi has saved, and vibe-budget
+# for Vibe's. Its exit status is about Go alone.
 set -euo pipefail
 
 usage() { sed -n '3,8s/^# \{0,1\}//p' "$0"; }  # the header's usage block is the single source
@@ -185,7 +186,7 @@ if args[:1] == ["--matrix"]:
         keys = set(local) | set(base)
         if rows is None:
             rows = sorted({(key[1], key[2]) for key in keys if key[0] == k})
-        print(f"{k} score by size/risk, best first (shrunk score; raw mean, n local runs +baseline weight, median Go allowance)")
+        print(f"{k} score by size/risk, best first (shrunk score; raw mean, n local runs +baseline weight, median allowance: Go's month, or Vibe's for vibe/)")
         for size, risk in rows:
             found = sorted((entry(key) for key in keys if key[:3] == (k, size, risk)), reverse=True)
             print(f"  {size}/{risk:7} " + ("   ".join(text for _, text in found[:3]) or "no data"))
@@ -216,7 +217,7 @@ if args[:1] == ["--groups"]:
     sys.exit(0)
 
 if args[:1] == ["--window"]:
-    import calendar, urllib.request
+    import calendar, subprocess, urllib.request
     now = datetime.now(timezone.utc)
     if os.environ.get("PI_DELEGATE_NOW"):  # for tests
         now = datetime.fromisoformat(os.environ["PI_DELEGATE_NOW"].replace("Z", "+00:00"))
@@ -259,24 +260,43 @@ if args[:1] == ["--window"]:
     unknown = sorted({r["model"] for r in go if r["allowance"] is None})
     if unknown:
         recorded += "; limit unknown for " + ", ".join(unknown) + " (refresh go-limits.tsv)"
+
+    def pace(resets_at):
+        """The cycle's end, and the share of it gone by now and by the end of today."""
+        end = datetime.fromisoformat(resets_at.replace("Z", "+00:00"))
+        year, before = (end.year, end.month - 1) if end.month > 1 else (end.year - 1, 12)
+        start = end.replace(year=year, month=before, day=min(end.day, calendar.monthrange(year, before)[1]))
+        tonight = min(end, now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1))
+        return end, *((t - start) / (end - start) * 100 for t in (now, tonight))
+
+    # Vibe first, so its lines appear when Go's figures can't be read. They start with "vibe",
+    # because run.sh takes the lines starting "last 5 h" and "this month" for Go's.
+    try:
+        saved = os.environ.get("PI_DELEGATE_VIBE_USAGE")  # for tests, like PI_DELEGATE_GO_USAGE
+        vibe = json.loads(open(saved).read() if saved else subprocess.run(
+            ["vibe-budget"], capture_output=True, text=True, check=True, timeout=60).stdout)
+        end, to_now, by_tonight = pace(vibe["month_resets"])
+        week_end = datetime.fromisoformat(vibe["week_resets"].replace("Z", "+00:00"))
+        vibe_week, vibe_month = float(vibe["week"]), float(vibe["month"])
+        print(f"{'vibe week':12} {vibe_week:5.1f}% of the Vibe week's limit used (stop at 80%, resets {week_end:%d %b %H:%M} UTC)")
+        print(f"{'vibe month':12} {vibe_month:5.1f}% of the Vibe allowance used, of ${vibe['limit_usd']} "
+              f"(pace budget to now {to_now:.1f}%, by end of today {by_tonight:.1f}%; resets {end:%d %b %H:%M} UTC)")
+    except Exception as e:
+        print(f"vibe usage unavailable ({type(e).__name__}); don't launch Vibe runs")
     try:
         usage = account()
         five, week, month = (float(usage[k]["percent"]) for k in ("rolling", "weekly", "monthly"))
-        end = datetime.fromisoformat(usage["monthly"]["resetsAt"].replace("Z", "+00:00"))
+        end, to_now, by_tonight = pace(usage["monthly"]["resetsAt"])
     except Exception as e:  # no figure is safer than a low one: callers find no "this month" line and stop
         print(f"account usage unavailable ({type(e).__name__}: {e}); don't launch Go runs on the figures below")
         print(recorded)
         sys.exit(1)
-    year, before = (end.year, end.month - 1) if end.month > 1 else (end.year - 1, 12)
-    start = end.replace(year=year, month=before, day=min(end.day, calendar.monthrange(year, before)[1]))
-    tonight = min(end, now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1))
-    pace, by_tonight = ((t - start) / (end - start) * 100 for t in (now, tonight))
     # The account gives each window's percent of its own limit; print shares of the month's allowance.
     # run.sh reads these lines: keep "last 5 h", "this month" and "pace budget to now".
     print(f"{'last 5 h':12} {five * 0.2:5.1f}% of the Go allowance used (window cap 20%)")
     print(f"{'this week':12} {week * 0.5:5.1f}% of the Go allowance used (window cap 50%, resets Monday 00:00 UTC)")
     print(f"{'this month':12} {month:5.1f}% of the Go allowance used "
-          f"(pace budget to now {pace:.1f}%, by end of today {by_tonight:.1f}%; resets {end:%d %b %H:%M} UTC)")
+          f"(pace budget to now {to_now:.1f}%, by end of today {by_tonight:.1f}%; resets {end:%d %b %H:%M} UTC)")
     print(recorded)
     sys.exit(0)
 
