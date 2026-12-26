@@ -18,7 +18,9 @@ This skill has two sides. The orchestrator stages the review; the reviewer runs 
 
 1. See every rule go **red**. List the rules the issue or brief states and the conditions the diff
    adds. Break each one in the code yourself, run the tests, then restore it: the delegate's own
-   list is a claim. A rule that broke nothing gets a test first. Record each as a line of
+   list is a claim. A rule that broke nothing gets a test first. With more than a few rules, list
+   the breaks in a file and run `scripts/par-mutate.py <worktree> <pytest-binary> <breaks.tsv>
+   <jobs> <testfile>...`, which tries them in parallel copies. Record each as a line of
    `rules.tsv` in the notes dir: property, how you broke it, the test that failed. Done when every
    property has one.
 2. Start every brief, for your own diffs too, with
