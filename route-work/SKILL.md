@@ -14,7 +14,7 @@ and one the owner gets to make.
 | Planning, rulings, specs, owner dialogue, chairing a council | Main session |
 | Code, tests, fixes, prototypes, follow-up fixes from review | pi via `pi-delegate` |
 | Small code change (under about 150 lines, straightforward, not protect-listed) | Haiku subagent (Agent tool, model `haiku`) |
-| Large or complex ticket, not high risk or protect-listed | Claude Sonnet in `claude-jail`, a five-ticket trial via `pi-delegate` |
+| Single large or complex ticket, not high risk or protect-listed | Claude Sonnet in `claude-jail`, a five-ticket trial via `pi-delegate` |
 | Coordination chores: filing issues, clustering findings, wiki updates, small maps | Haiku subagent |
 | Gate runs | Haiku subagent via `gate-run` |
 | Review of a pi or Haiku diff | Fresh Opus session via `review-delegated` |
