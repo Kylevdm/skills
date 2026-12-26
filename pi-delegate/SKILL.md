@@ -36,9 +36,9 @@ conversation's context, or when it is security-critical.
 |---|---|
 | Small and medium features and fixes, low or medium risk (default) | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | The step up from DeepSeek: it fell short, or the ticket is awkward but not large | `opencode-go/glm-5.3` (Go, $200 promotion) |
-| Larger multi-file or design-heavy work; second-opinion reviews | `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (ChatGPT Plus quota, two accounts) |
+| Large tickets in a batch; second-opinion reviews | `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (ChatGPT Plus quota, two accounts) |
 | Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
-| Large (L) or complex tickets, not high risk | `claude/claude-sonnet-5-6` as a five-ticket trial (see "Claude Sonnet trial"); gpt-6.2-sol is the fallback |
+| Single large (L), complex or design-heavy tickets, not high risk | `claude/claude-sonnet-5-6` until its five-ticket trial is done (see "Claude Sonnet trial"); gpt-6.2-sol is the fallback, and takes them all afterwards unless the user decides otherwise |
 | High-risk or protect-listed tickets | gpt-6.2-sol, with an astra review |
 | Cheap sweeps and extra reviews | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | Throwaway prototypes | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
@@ -138,7 +138,7 @@ claude/claude-sonnet-5-6 <brief> [log-name]`, full review.
   But a Claude model made the final quality rulings, sol's stricter reading was much less kind, and the Claude
   allowance it used was not recorded. Delegation exists to save that allowance.
 - **Five tickets, then stop** and show the user the numbers: outcome, defects, minutes, and both Claude windows. Only
-  large or complex tickets that aren't high risk or protect-listed. It delivers the ticket, so the rule
+  single large or complex tickets that aren't high risk or protect-listed, not tickets in a batch. It delivers the ticket, so the rule
   under "Trying new models" about running beside a roster model doesn't apply. Other large tickets go to sol.
 - **A Plus model reviews it, never only Claude:** `gpt-6.3-astra` or gpt-6.2-sol, as well as your own review. Verify a
   finding with a running test or the exact code before you dismiss it.
@@ -230,7 +230,7 @@ Not for delegation: `jev-1.13` (OpenCode free tier). It is a judgment and classi
 trained to generate text; a narrow classifier trial is parked in the skills repo's fog ledger.
 
 Rules of thumb from past runs (ha-spark, October 2026; the models named in brackets are retired):
-- Large tickets go to gpt-6.2-sol on the flat-rate Plus quota, with gpt-6.3-astra reviewing: one
+- Large tickets that the Sonnet trial doesn't take go to gpt-6.2-sol on the flat-rate Plus quota, with gpt-6.3-astra reviewing: one
   large Go implementation run [glm-5.2] cost about $4, 7% of the month (#420, #422).
 - deepseek-v4.1-flash is the cheap extra reviewer: about a sixth of a GLM review's cost on the same
   brief ($0.09 against $0.56) and a tenth of the allowance (#438).

@@ -53,7 +53,7 @@ notes carried most of each brief's ticket-specific value; the preamble alone is 
 Fit each wave to the Go window (SKILL.md, "The Go allowance"): `scripts/bench.sh --window` plus
 the estimate for the runs you're launching must stay within the month's pace budget and under the
 5-hour and weekly hard caps. Large tickets go to gpt-6.2-sol on
-Plus by default; spread the rest across Go models so one model's spend doesn't dominate. Plus runs
+Plus by default (the Sonnet trial is for single tickets, not batches); spread the rest across Go models so one model's spend doesn't dominate. Plus runs
 have no cap. A wave may carry one trial run (SKILL.md, "Trying new models") on a ticket that touches
 no Never-change item.
 
