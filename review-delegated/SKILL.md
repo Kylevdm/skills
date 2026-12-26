@@ -1,13 +1,16 @@
 ---
 name: review-delegated
-description: Independent review of delegated code (a pi run or a Haiku subagent) before it merges, in a fresh Opus session. Use when a delegated diff is ready, or the owner asks for a "fresh review".
+description: Independent review of delegated code (a pi run, a jailed Claude Sonnet run or a Haiku subagent) before it merges, in a fresh Opus session. Use when a delegated diff is ready, or the owner asks for a "fresh review".
 ---
 
 # Review delegated work
 
-Every diff written by pi or a Haiku subagent gets a **fresh review** before it merges: a new Opus
+Every diff written by pi, jailed Claude Sonnet or a Haiku subagent gets a **fresh review** before it merges: a new Opus
 session that didn't plan or brief the work. Planning the work and reviewing it in one session lets
 the plan grade itself.
+
+A diff from the Sonnet trial (`claude/…` in `pi-delegate`) also needs a review by a ChatGPT Plus model, since an
+Opus reviewer is from the same family.
 
 This skill has two sides. The orchestrator stages the review; the reviewer runs it.
 

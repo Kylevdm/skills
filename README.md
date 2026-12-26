@@ -64,12 +64,12 @@ stacked PRs retargeted, Release published. See [release/SKILL.md](release/SKILL.
 
 ## review-delegated
 
-A fresh Opus session reviews a pi or Haiku diff before it merges, using mutation testing to show
+A fresh Opus session reviews a pi, Sonnet or Haiku diff before it merges, using mutation testing to show
 that each new test pins something. See [review-delegated/SKILL.md](review-delegated/SKILL.md).
 
 ## route-work
 
-Pick the lane for a piece of work: the main session, a Haiku subagent, pi, or ask the owner. See
+Pick the lane for a piece of work: the main session, a Haiku subagent, pi, the Sonnet trial, or ask the owner. See
 [route-work/SKILL.md](route-work/SKILL.md).
 
 ## show-preview

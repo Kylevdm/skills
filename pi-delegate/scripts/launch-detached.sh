@@ -28,7 +28,7 @@ fi
 PID=$!
 echo "$PID" > "$LOG.pid"
 echo "launched pid $PID"
-case "$MODEL" in vibe/*) EVENTS=$LOG.vibe.jsonl ;; *) EVENTS=$LOG.pi.jsonl ;; esac
+case "$MODEL" in vibe/*) EVENTS=$LOG.vibe.jsonl ;; claude/*) EVENTS=$LOG.claude.jsonl ;; *) EVENTS=$LOG.pi.jsonl ;; esac
 echo "  poll:   $EVENTS"
 echo "  output: $LOG.launch.log"
 echo "  alive?  kill -0 \$(cat $LOG.pid)"
