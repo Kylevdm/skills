@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Install pi-jail, vibe-jail, claude-jail, vibe-budget, the pi guard extensions and the protect lists from this directory.
 #
-#   pi-delegate/jail/install.sh [--force]
+#   chevron/jail/install.sh [--force]
 #
 # Copies (never symlinks: the jail mounts a tmpfs over /home, so links into this
 # repo would dangle inside it). An existing file that differs is left alone and

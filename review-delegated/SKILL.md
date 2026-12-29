@@ -9,7 +9,7 @@ Every diff written by pi, jailed Claude Sonnet or a Haiku subagent gets a **fres
 session that didn't plan or brief the work. Planning the work and reviewing it in one session lets
 the plan grade itself.
 
-A diff from the Sonnet trial (`claude/…` in `pi-delegate`) also needs a review by a ChatGPT Plus model, since an
+A diff from the Sonnet trial (`claude/…` in `chevron`) also needs a review by a ChatGPT Plus model, since an
 Opus reviewer is from the same family.
 
 This skill has two sides. The orchestrator stages the review; the reviewer runs it.

@@ -6,7 +6,7 @@ This skill is forked from `skills/engineering/implement-spec/SKILL.md` in
 
 ## What changed
 
-- The building goes through `pi-delegate`'s lanes (pi, Vibe, the Sonnet trial), not Claude implementer subagents.
+- The building goes through `chevron`'s lanes (pi, Vibe, the Sonnet trial), not Claude implementer subagents.
 - `land.sh` replaces the merger subagent, and a fresh `review-delegated` review comes before the PR is marked ready.
 - The steps say how each ticket gets its lane, where exploration runs (Vibe, read-only), and how far parallel runs go.
 - The task graph, frontier, context pointers, draft PR after the first merge and the final PR-body rewrite are kept from upstream.

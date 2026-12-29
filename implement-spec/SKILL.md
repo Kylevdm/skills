@@ -1,13 +1,13 @@
 ---
 name: implement-spec
-description: Implement a spec and its tickets on one integration branch, with every ticket built through pi-delegate's lanes and reviewed fresh before it merges. Run after /to-spec and /to-tickets.
+description: Implement a spec and its tickets on one integration branch, with every ticket built through chevron's lanes and reviewed fresh before it merges. Run after /to-spec and /to-tickets.
 disable-model-invocation: true
 ---
 
 # Implement a spec
 
 Forked from Matt Pocock's `implement-spec` ([UPSTREAM.md](UPSTREAM.md)). His version builds with Claude subagents; this
-one keeps his task graph and sends the building through `pi-delegate`.
+one keeps his task graph and sends the building through `chevron`.
 
 The goal is the entire spec implemented on a single **integration branch**, with every ticket closed by the PR that
 merges it. You orchestrate: read, route, brief, review, land. Delegates build.
@@ -19,8 +19,8 @@ moving: launch a ticket as soon as it joins the frontier, rather than waiting fo
 Communicate through **context pointers**: to the spec, the tickets, the notes directory and earlier commits. A brief
 points at material; it copies only what the jail can't fetch.
 
-The mechanics (layout, `brief.sh`, `run.sh`, `land.sh`, carry-forward, the allowance) live in `pi-delegate`'s
-[references/batch.md](../pi-delegate/references/batch.md). Read it, and `pi-delegate`'s SKILL.md, before step 1. The
+The mechanics (layout, `brief.sh`, `run.sh`, `land.sh`, carry-forward, the allowance) live in `chevron`'s
+[references/batch.md](../chevron/references/batch.md). Read it, and `chevron`'s SKILL.md, before step 1. The
 steps below say what this skill adds to it.
 
 ## Steps
