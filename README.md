@@ -31,6 +31,13 @@ maps in a repository fog ledger. See [fog/SKILL.md](fog/SKILL.md); the reasoning
 behind a standalone ledger is in
 [fog/docs/adr/0001-standalone-cross-map-fog-ledger.md](fog/docs/adr/0001-standalone-cross-map-fog-ledger.md).
 
+## implement-spec
+
+Owner-invoked: implement a spec and its tickets on one integration branch, the frontier of the task graph built
+through `chevron`'s lanes and the whole branch reviewed fresh before the PR is marked ready. Forked from Matt
+Pocock's skill of the same name; see [implement-spec/UPSTREAM.md](implement-spec/UPSTREAM.md). See
+[implement-spec/SKILL.md](implement-spec/SKILL.md).
+
 ## chevron
 
 Hand coding work to cheaper models through `pi` inside `pi-jail`, or Mistral Vibe inside `vibe-jail`, with Claude
