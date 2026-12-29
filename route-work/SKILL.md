@@ -25,13 +25,13 @@ to Haiku. The Sonnet trial is a jailed run, never a subagent.
 
 ## Picking the pi model and account
 
-The roster, the accounts and the allowance rules live in `pi-delegate`'s Roster. Use that, not
+The roster, the accounts and the allowance rules live in `pi-delegate`'s Roster and its references/roster.md and allowances.md. Use that, not
 memory. Before launching:
 
 - Go runs: pi-delegate's `scripts/bench.sh --window`, and pace by the month.
 - Plus runs (both accounts in use since 2026-12-18; keep `openai-plus2` at least 50 % free): `quota-axi --provider codex
   --no-credential-refresh --full --max-age 5m`, which reads every stored account. Check the weekly window, which
-  the owner's own ChatGPT use shares, against the rules in `pi-delegate`'s "The shared Plus allowance".
+  the owner's own ChatGPT use shares, against the rules in `pi-delegate`'s references/allowances.md, "The shared Plus allowance".
 - Spread a batch across accounts before starting, so no allowance runs out mid-batch.
 - A free-tier model only gets a brief that passes `public-scrub`.
 

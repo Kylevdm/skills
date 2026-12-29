@@ -50,11 +50,11 @@ it introduced (functions, fields, files), the exact places the ticket touches wi
 evidence the jail can't fetch, and any line from `carry-forward.md` that applies. In #394 these
 notes carried most of each brief's ticket-specific value; the preamble alone is too general.
 
-Fit each wave to the Go window (SKILL.md, "The Go allowance"): `scripts/bench.sh --window` plus
+Fit each wave to the Go window ([allowances.md](allowances.md), "The Go allowance"): `scripts/bench.sh --window` plus
 the estimate for the runs you're launching must stay within the month's pace budget and under the
 5-hour and weekly hard caps. Large tickets go to gpt-6.2-sol on
 Plus by default (the Sonnet trial is for single tickets, not batches); spread the rest across Go models so one model's spend doesn't dominate. Plus runs
-have no cap. A wave may carry one trial run (SKILL.md, "Trying new models") on a ticket that touches
+have no cap. A wave may carry one trial run ([roster.md](roster.md), "Trying new models") on a ticket that touches
 no Never-change item.
 
 Once the waves are confirmed, run the batch end to end without asking between waves; send the
@@ -70,7 +70,7 @@ ticket goes near, scope. When the ticket touches a Never-change item or is large
 delegated read-only review ([../assets/review-brief-template.md](../assets/review-brief-template.md))
 on a different model from the one that wrote it, and verify its findings. Then:
 
-- **Passes:** record the outcome (SKILL.md, "Benchmark"), commit in the ticket worktree (`<type>(<area>): <summary> (#<N>)`), then land it with
+- **Passes:** record the outcome ([benchmark.md](benchmark.md)), commit in the ticket worktree (`<type>(<area>): <summary> (#<N>)`), then land it with
   `scripts/land.sh <worktree-dir>/<spec> <worktree-dir>/<spec>-<N> "Merge #<N> into <batch>" <gates>`.
   It runs the gates before and after the merge and undoes a merge that fails them; a ticket that
   passes alone can still conflict in behaviour with its neighbours. Don't merge by hand.

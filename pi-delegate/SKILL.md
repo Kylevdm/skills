@@ -22,8 +22,8 @@ conversation's context, or when it is security-critical.
 |---|---|
 | "delegate #N" / "send #N to pi" | Full route below, model from the roster |
 | "delegate #N to gpt / glm / kimi" | Same, with that model |
-| "delegate #N to vibe / mistral" | Same, with `vibe/mistral-5-0-flash`; see "Mistral Vibe" |
-| "delegate #N to sonnet" | Same, with `claude/claude-sonnet-5-6`; see "Claude Sonnet trial" |
+| "delegate #N to vibe / mistral" | Same, with `vibe/mistral-5-0-flash`; see [references/roster.md](references/roster.md) |
+| "delegate #N to sonnet" | Same, with `claude/claude-sonnet-5-6`; see [references/roster.md](references/roster.md) |
 | "bake off #N" | Several models on the same brief in parallel; compare side by side |
 | "delegate spec #N" / "delegate the map" / a list of tickets | Batch route: [references/batch.md](references/batch.md) |
 | "do #N yourself" | No delegation |
@@ -38,211 +38,38 @@ conversation's context, or when it is security-critical.
 | The step up from DeepSeek: it fell short, or the ticket is awkward but not large | `opencode-go/glm-5.3` (Go, $200 promotion) |
 | Large tickets in a batch; second-opinion reviews | `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (ChatGPT Plus quota, two accounts) |
 | Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
-| Single large (L), complex or design-heavy tickets, not high risk | `claude/claude-sonnet-5-6` until its five-ticket trial is done (see "Claude Sonnet trial"); gpt-6.2-sol is the fallback, and takes them all afterwards unless the user decides otherwise |
+| Single large (L), complex or design-heavy tickets, not high risk | `claude/claude-sonnet-5-6` until its five-ticket trial is done (see references/roster.md); gpt-6.2-sol is the fallback, and takes them all afterwards unless the user decides otherwise |
 | High-risk or protect-listed tickets | gpt-6.2-sol, with an astra review |
 | Cheap sweeps and extra reviews | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | Throwaway prototypes | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 
-**OpenCode Go resumed (from the user, 2026-12-03)** after a pause from 2026-11-29. The user gave
-these monthly limits that day: Kimi K3.1 Pro $60, GLM-5.3 $200, Qwen3.7 Plus $60, DeepSeek V4.1
-Flash $100 (recorded in [assets/go-limits.tsv](assets/go-limits.tsv)). On 2026-12-03 the user dropped Hy4 from the roster ("Ditch it");
-prototypes go to deepseek-v4.1-flash. Qwen3.7 Plus
-stays off the roster (weak implementation, dropped 2026-10-25) unless the user asks.
+Hard rules (the reasons and dates are in [references/roster.md](references/roster.md)):
 
-**Roster revised (from the user, 2026-12-25)** after a private benchmark on real merged work, one run per
-model and task, so only the large gaps count. DeepSeek V4.1 Flash, GLM-5.3 and Kimi K3.1 Pro each solved
-all five standard tasks, for 0.12%, 0.93% and 3.04% of the Go month. So DeepSeek took over mechanical work from
-Kimi, whose code was also the hardest to maintain, and small general work from GLM. Kimi keeps its council seat.
-
-- Reviews: the primary safety reviewer is a Plus model that didn't write the code, so nothing grades
-  itself: `openai/gpt-6.3-astra` reviews gpt-6.2-sol's work, and gpt-6.2-sol reviews astra's (and
-  the Go models' work). `opencode-go/deepseek-v4.1-flash` is the cheap extra reviewer where one is
-  warranted.
-- Follow-up fixes from review go to gpt-6.2-sol or astra in a brief, unless writing the brief costs
-  about as much as the fix or the code is protect-listed.
-- **Never** `openai/gpt-6-sol`, and no longer `openai/gpt-6.1-sol` or `openai/gpt-6-astra` (replaced
-  by gpt-6.2-sol and gpt-6.2-astra on 2026-11-26), nor `openai/gpt-6.2-astra` (replaced by gpt-6.3-astra at the user's say-so, 2026-12-18). **Never** `opencode-go/glm-5.2`: retired, it returns 410 (since 2026-11-24). **Never** direct `deepseek/*` (paid credits; OpenCode Go serves the
-  same models).
-  **Never** `opencode-go/deepseek-v4.1-flash-fast`: only a $20 monthly limit against $100 for
-  plain `deepseek-v4.1-flash` (from the user, 2026-12-19). Keep it out of `go-limits.tsv`, so
-  `run.sh` refuses it.
-  **Never** a `*-contributor` Go model (Muse Spark and similar): its terms let the vendor train on
-  every prompt and completion, so the brief and the code would leave your control.
-- **Avoid unless asked:** any Go model with a $15 monthly limit (see
-  [assets/go-limits.tsv](assets/go-limits.tsv)): Kimi K3, Grok 4.7, Qwen3.8 Max, DeepSeek V4
-  Pro, MiMo Pro, Claude Haiku. They use the allowance four times faster than a $60 model.
-  GLM-5.3 is normally $15 too, but has a **$200 promotional limit** (from the user, 2026-11-26; end
-  date not known), so use it heavily while that lasts. When the promotion ends, set it back to 15
-  in go-limits.tsv and give its roster row to `opencode-go/glm-5.3-flash` ($60). The luna
-  model is also on ChatGPT Plus, so use it only as `openai/gpt-6-luna`.
-  `scripts/run.sh` refuses all of these; `PI_DELEGATE_ALLOW_LOW_LIMIT=1` overrides when the user asked.
-- **Two ChatGPT Plus accounts** (from the user, 2026-12-04): `openai` and `openai-plus2` are
-  separate Plus subscriptions with separate quotas and the same models, so every `openai/<model>`
-  on this page also runs as `openai-plus2/<model>`, and the Never rules apply to both. Spread the
-  load: alternate accounts between runs, put parallel runs (bake-offs, batch waves, an
-  implementation and its review) on different accounts, and on a Plus rate-limit error move the run
-  to the other account before falling back to Go or waiting. Both accounts are in use again (from the user, 2026-12-18), any model on either, but keep at least
-  half of `openai-plus2`'s window free: read the quota before a batch and put runs on `openai` first
-  when plus2 is past 50 %. `run.sh` retries a usage-limited Plus run once on the other account. `openai-plus2` comes from the
-  pi-codex-accounts extension (`~/.pi/agent/codex-accounts.json`), which copies the model list
-  compiled into pi, so a model new to `openai` reaches `openai-plus2` only with a pi release
-  (`pi update self`); until then pi runs it there as a custom model id, with a harmless warning. The
-  extension's `openai-codex-plus2` login is only for quota tools. Without it `quota-axi` silently
-  shows one account: say plus2's quota is unknown, and ask the user to log in to it in pi.
-- ChatGPT Plus offers gpt-6.2-sol, gpt-6.3-astra and gpt-6-luna (from the user, 2026-11-26; astra 6.3 from 2026-12-18). Older
-  Plus models (gpt-6.1-sol, gpt-6-astra, gpt-6.2-astra, gpt-5.6-*) are off the roster. Plus is
-  flat-rate, but see the shared allowance below before preferring it to Go.
-- pi's default model is `openai/gpt-6.2-sol` (`~/.pi/agent/settings.json`, set 2026-11-29), but pass
-  `--model` every time anyway.
-
-### Mistral Vibe
-
-`vibe/mistral-5-0-flash` runs on the user's Mistral Vibe subscription, a separate allowance from Plus
-and Go, through Mistral's own agent in `vibe-jail` instead of pi (from the user, 2026-12-24). The route
-below is the same: brief, worktree, `scripts/run.sh <worktree> vibe/mistral-5-0-flash <brief>
-[log-name]`, full review.
-
-- **When:** the user asks for it, or a small or medium ticket that isn't high risk while Plus and Go are
-  short. In the user's benchmark it solved 5 of 5 easier tasks and 2 of 4 harder ones (one run each).
-  gpt-6.2-sol also solved 2 of the 4. One Claude review and fix round repaired every finding but solved
-  no further task, and the review cost more at list price than sol's whole run, so give hard tickets
-  to sol while its quota lasts.
-- **Private repos are fine** (from the user, 2026-12-25: training on prompts is now off in their Mistral
-  account). The code and the brief still go to Mistral, so keep secrets and household details out. On another
-  Mistral account, check that setting first.
-- **Two more models** (from the user, 2026-12-25), on the same allowance and under the same rules:
-  - `vibe/deepseek-v4-1-flash-1017`: DeepSeek V4.1 Flash hosted by Mistral. Use it for the work the
-    roster gives `opencode-go/deepseek-v4.1-flash` when Go is over its pace or near a cap.
-  - `vibe/mistral-large-4-0`: only as a trial reviewer on a council (see the `council` skill).
-- **Other Vibe models only when the user asks** (`VIBE_ALLOW_MODEL=1`).
-- **Pace it like Go, with a $150 monthly limit** (both from the user, 2026-12-25). The plan's own budget is larger;
-  `vibe-budget` rescales the month to $150. Before a run, read the `vibe` lines of
-  `scripts/bench.sh --window`. Launch while the month's use plus an estimate (the model's median allowance in
-  `bench.sh`, or 1% without data) stays within the pace budget, as for Go. Vibe is its own
-  allowance: never add its share to Go's.
-- **Limits:** `run.sh` refuses at 80% of Vibe's week or month, or when `vibe-budget` can't read them.
-  It caps a run at 45 minutes and 1300 MB (`VIBE_MINUTES`, `VIBE_MEMORY`). Runs share the machine's
-  memory, so run one at a time on a small host.
-- **Logs** are `<log>.vibe.jsonl`, `.vibe.err` and `<log>.vibe/`. `run.sh` prints the summary
-  and adds a benchmark record, so set the outcome after review as for any run. `allowance` there is the
-  share of the Vibe month, and `cost_usd` is that share of $150. `summarize.sh` and `cost.sh` read only pi's logs.
-- Exit 3 means Vibe stopped before finishing, a timeout included. There is no automatic retry on another model.
-
-### Claude Sonnet trial
-
-`claude/claude-sonnet-5-6` runs on the user's own Claude plan, through Claude Code in `claude-jail` (from the
-user, 2026-12-25). The route is the same: brief, worktree, `scripts/run.sh <worktree>
-claude/claude-sonnet-5-6 <brief> [log-name]`, full review.
-
-- **Why a trial:** in the user's benchmark it solved 3 of 4 harder tasks, where gpt-6.2-sol solved 2, one run each.
-  But a Claude model made the final quality rulings, sol's stricter reading was much less kind, and the Claude
-  allowance it used was not recorded. Delegation exists to save that allowance.
-- **Five tickets, then stop** and show the user the numbers: outcome, defects, minutes, and both Claude windows. Only
-  single large or complex tickets that aren't high risk or protect-listed, not tickets in a batch. It delivers the ticket, so the rule
-  under "Trying new models" about running beside a roster model doesn't apply. Other large tickets go to sol.
-- **A Plus model reviews it, never only Claude:** `gpt-6.3-astra` or gpt-6.2-sol, as well as your own review. Verify a
-  finding with a running test or the exact code before you dismiss it.
-- **Record it** with `role=trial-implement`, and set the outcome after review. The record holds
-  `claude_5h_points` and `claude_week_points`: how far each window moved during the run, in whole points. Every other
-  Claude session moves them too, yours included, so do nothing else on the plan meanwhile if you can.
-  `cost_usd` is list price; the plan is flat-rate. The other scripts that read logs (`summarize.sh`, `cost.sh`) read only pi's.
-- **Limits:** `run.sh` refuses when either Claude window is 75% used or unreadable. It checks before the run only.
-  A run is capped at 45 minutes and 1300 MB (`CLAUDE_MINUTES`, `CLAUDE_MEMORY`). When it refuses, use sol or wait.
-- **Other Claude models only when the user asks** (`CLAUDE_ALLOW_MODEL=1`). Keep Haiku off hard tickets: it solved 3 of 4,
-  but quality review blocked all three.
-- Exit 3 means it stopped before finishing. There is no automatic retry on another model.
-- After changing `run-claude.sh` or `record.sh`, run `scripts/test-run-claude.sh`; it makes no model call.
-
-### The shared Plus allowance
-
-From December 2026 each Plus account has **one allowance for ChatGPT and Codex**, with a 5-hour and a
-weekly window; a run needs room in both, and the 5-hour reset doesn't refill the week
-([OpenAI help](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits)).
-The user's own chats draw on it too: higher reasoning, advanced models, Voice and images count;
-Instant text chats don't. So `bench.sh` can't see all Plus use; read it with `quota-axi`. Agreed
-with the user, 2026-12-20 (the 10-point threshold is a starting guess):
-
-- **Read the weekly window of each account before a batch.** When the share used is more than 10
-  points above the share of the week elapsed, put new work that isn't high risk on the other account
-  (within plus2's 50% rule), then on Go. A rate-limit error still moves a run at once.
-- **Compare Plus with Go instead of assuming Go is scarce.** While Go's month-to-date use is under its
-  pace budget, borderline medium/large tickets that aren't high risk go to glm-5.3 or
-  deepseek-v4.1-flash. High-risk and protect-listed tickets stay on gpt-6.2-sol with an astra review,
-  and wait for Plus if they must.
-- **Spend astra carefully.** gpt-6.3-astra's listed token rate is 4x gpt-6.2-sol's
-  ([pricing](https://learn.chatgpt.com/docs/pricing.md), read 2026-12-20). Keep it for reviews of
-  sol's and Sonnet's work. Orchestrating from Codex uses the
-  same allowance.
-
-### The Go allowance
-
-OpenCode Go is **one summed allowance**: each run uses spend ÷ that model's monthly limit, and the
-fractions of all models add up against the 5-hour (20%), weekly (50%) and monthly (100%) windows.
-$11 of glm-5.2 is 11/60 = 18% of the month, and nearly a whole 5-hour window: that is exactly where
-the 2026-10-18 batch hit `429 GoUsageLimitError`. So choose by spend ÷ limit, not token price:
-deepseek-v4.1-flash ($100 limit, cheap tokens) is the most allowance-efficient Go model per run, and
-glm-5.3 on its $200 promotion is the strongest one the allowance comfortably affords (bms-flux V1's
-one glm-5.3 run cost $7.55: 50% of the month at $15, 3.8% at $200).
-
-Before launching Go runs, check the pace: `scripts/bench.sh --window` shows the allowance used in
-the last 5 hours, this week and this month, and the pace budget (the share of the billing cycle that
-has passed). It reads them from the account, using pi's saved Go key; if it can't, it exits 1 and you
-don't launch Go runs. The "recorded here" line, `cost.sh` and the run records can read far too low (on
-2026-12-24: 54% recorded, 78% on the account), so never pace by them. DeepSeek models cost double on
-weekdays, 01:00-04:00 and 06:00-10:00 UTC. Add an estimate for each run you're about to launch (the
-median for that model and task size from `bench.sh`, or 5% while there's no data). **Pace by the
-month** (from the user, 2026-12-04: the goal is to reach the end of the month): launch while the
-month-to-date total plus the estimate stays within the pace budget. The 5-hour (20%) and weekly
-(50%) caps are only hard stops: a run that would cross one waits. Anything that doesn't fit goes
-to a ChatGPT Plus model or waits. `scripts/cost.sh` reports cost
-and allowance per run and model for any set of logs. When `run.sh` or `cost.sh` says a model is not
-in `go-limits.tsv`, refresh the table first from https://opencode.ai/inference/go/v1/models
-(no key needed; each model's `go.monthly_usage.go` is its monthly limit).
-
-### Trying new models
-
-The roster is the user's decision; the benchmark (below) informs it. A model joins only after a
-trial:
-
-- A trial model runs as an **extra contestant** beside the roster model on the same brief, or as
-  an **extra reviewer**. Its result is benchmarked and never merged unless it beats the roster
-  model's result in your review.
-- At most one trial run per task or per batch wave; skip trials when the 5-hour window is above 10%;
-  prefer Plus models and Go models with $60+ limits.
-- Trials only shadow tasks that touch no Never-change item and no protected path, because a winning
-  trial result gets merged and your review must be enough on its own there.
-- After 5+ benchmark records for a task type, show the user the numbers and let them decide whether
-  it joins the roster for that task type. Edit the roster table only on their say-so.
-
-Current trial group (from 2026-10-20, revised 2026-12-25): `claude/claude-sonnet-5-6` for large tickets (above). It
-takes the place of `openai/gpt-6.3-astra`, which now only reviews (its reviews joined the roster on 2026-10-21 at the
-user's say-so, as gpt-6-astra). On Go, `glm-5.3-flash` for implementation (shadowing glm-5.3 now that glm-5.2 is
-retired; 63% on the DeepSWE leaderboard against glm-5.2's 44%, at a fraction of the cost; it is the
-fallback for glm-5.3 when its promotion ends) and `mimo-v2.6-flash` (general,
-fix-ups and mechanical; watch its wall time). Dropped 2026-10-25 at the user's say-so:
-`qwen3.7-plus` (weak implementation), `minimax-m3` and `glm-5.3-flash` as reviewers (below
-deepseek-v4.1-flash for more allowance), `step-5-preview` (its $60 promotion ended; now $15),
-and `openai/gpt-6-luna` (four implementation shadows on ha-spark #478–#484 scored 0, 0, 0.3, 0: it
-gave up early, left broken trees or rewrote the golden fixture in its test). Research on the other
-Go models, with verdicts: [references/go-models.md](references/go-models.md).
-
-Not for delegation: `jev-1.13` (OpenCode free tier). It is a judgment and classification model, not
-trained to generate text; a narrow classifier trial is parked in the skills repo's fog ledger.
-
-Rules of thumb from past runs (ha-spark, October 2026; the models named in brackets are retired):
-- Large tickets that the Sonnet trial doesn't take go to gpt-6.2-sol on the flat-rate Plus quota, with gpt-6.3-astra reviewing: one
-  large Go implementation run [glm-5.2] cost about $4, 7% of the month (#420, #422).
-- deepseek-v4.1-flash is the cheap extra reviewer: about a sixth of a GLM review's cost on the same
-  brief ($0.09 against $0.56) and a tenth of the allowance (#438).
-- A reviewer from another model family finds real bugs the author's family misses (#421: four, by
-  [glm-5.2] on [gpt-6.1-sol]'s work; #409 batch C: an astra reviewer caught a mid-tick config save
-  slipping past the stale-settings check). glm-5.3 takes the extra-reviewer slot on large tickets
-  while the Go window allows. By 2026-10-25 astra had 15 reviews and 86 real findings out of 93.
-- Four sol runs plus one astra review used 38% of a Plus 5-hour window, before ChatGPT chats shared
-  the allowance; weigh Plus against Go as "The shared Plus allowance" says.
-- Your own notes are part of the safety surface. A design instruction in a brief ("re-enter
-  `context.planning()` after a save") caused a stale-config bypass that a reviewer then had to find.
-  When notes prescribe how a fence is re-captured or skipped, list that as a rule for the reviewer.
+- **Never** `openai/gpt-6-sol`, `openai/gpt-6.1-sol`, `openai/gpt-6-astra` or `openai/gpt-6.2-astra`;
+  `opencode-go/glm-5.2` (retired, returns 410); direct `deepseek/*` (paid credits; Go serves the same
+  models); `opencode-go/deepseek-v4.1-flash-fast` (a $20 limit); any `*-contributor` Go model (the
+  vendor trains on every prompt). The luna model runs only as `openai/gpt-6-luna`.
+- **Avoid unless asked** any Go model with a $15 monthly limit (see
+  [assets/go-limits.tsv](assets/go-limits.tsv)). `scripts/run.sh` refuses them;
+  `PI_DELEGATE_ALLOW_LOW_LIMIT=1` overrides when the user asked. Qwen3.7 Plus stays off the roster.
+  GLM-5.3 has a $200 promotion; when it ends, set it back to 15 in go-limits.tsv and give its row to
+  `opencode-go/glm-5.3-flash`.
+- **Nothing grades itself.** The primary safety reviewer is a Plus model that didn't write the code:
+  `openai/gpt-6.3-astra` reviews gpt-6.2-sol's work; gpt-6.2-sol reviews astra's and the Go models'.
+  `opencode-go/deepseek-v4.1-flash` is the cheap extra reviewer. Follow-up fixes from review go to
+  sol or astra in a brief, unless the brief costs about as much as the fix or the code is protect-listed.
+- **Two Plus accounts**, `openai` and `openai-plus2`, with the same models and the same Never rules.
+  Alternate between runs, put parallel runs on different accounts, and keep at least half of plus2's
+  window free. If `quota-axi` shows one account, say plus2's quota is unknown.
+- **Pace before you launch.** Go and Vibe runs: `scripts/bench.sh --window`, pace by the month, never by
+  the run records. Plus batches: read both weekly windows first. The rules are in
+  [references/allowances.md](references/allowances.md); Vibe's are in roster.md, "Mistral Vibe".
+- **Mistral Vibe** (`vibe/…`) runs in `vibe-jail`, and the **Claude Sonnet trial**
+  (`claude/claude-sonnet-5-6`) in `claude-jail`: five tickets, each reviewed by a Plus model too, then
+  stop and show the user the numbers. Read their sections in roster.md before a run on either.
+- **New models** join only after a trial and on the user's say-so: roster.md, "Trying new models".
+  Research on the other Go models: [references/go-models.md](references/go-models.md).
+- Pass `--model` every time.
 
 ## The route
 
@@ -354,7 +181,7 @@ runs are `--no-session`).
 ### 5. Record, report and land
 
 Record the outcome on the run's benchmark record (`run.sh` printed its id; `record.sh show` lists
-recent ones) before anything else, while the review is fresh. See "Benchmark" below.
+recent ones) before anything else, while the review is fresh. See "Benchmark" below and [references/benchmark.md](references/benchmark.md).
 
 Tell the user: what changed, your concerns, which safety properties you probed and how, wall time,
 and allowance used (OpenCode Go spend per model; OpenAI cost figures are notional because Plus is
@@ -369,87 +196,12 @@ already on the default branch and has a clean status.
 
 ## Benchmark
 
-Every run `run.sh` launches appends an anonymised record to `~/.local/share/pi-delegate/runs.jsonl`
-(model, cost, allowance, wall time, turns, tool errors, provider error kind). It lives outside every
-repo, and the skills repo is public. A record never holds code, brief text, paths or delegate
-output; repo label and issue number are enough to trace it back locally. Only aggregated scores are
-published, in [assets/baseline.tsv](assets/baseline.tsv) (see "Scores" below).
-
-The metrics are only half of it. After review, add the outcome, since that's what makes it a
-benchmark rather than a cost log:
-
-```sh
-scripts/record.sh set <id> role=implement brief=single issue=421 task=feature size=L risk=high \
-  files=9 lines=640 touched_safety=true attempt=1 outcome=fixed-small safety_relaxed=false \
-  defects=5 defects_severe=1 group=421
-scripts/record.sh set <id> role=review issue=421 task=review findings_real=4 findings_total=6 \
-  findings_severe=1 findings_missed=1 missed_severe=0 group=421
-```
-
-`<id>` may be the run's start epoch alone when no other run started then.
-
-- `outcome`: `merged` (as delivered), `fixed-small` (you fixed small things), `rerun` (needed
-  another attempt), `rejected`.
-- `cause` on every `rerun` or `rejected`: `model` (its work fell short), `provider` (usage or
-  rate limit, outage), `brief` (the brief was wrong or silent, including a correct stop at a
-  blocker the brief told it to raise) or `setup` (your mistake, such as a protect list not lifted).
-  Only `model` scores. A run that ended on a provider error is unscored whatever its cause, and a
-  rerun with no cause scores against the model until you set one. Excused runs still count for
-  cost and `--window`.
-- `size` by lines changed (added + deleted): S < 150, M < 500, L ≥ 500.
-- `risk` by what the change could break: `low` touches no named safety property or protected path;
-  `medium` changes code a named safety property runs through, or shared code many features use;
-  `high` changes a guard, fail-closed path, protected path, auth or hardware control itself.
-- `safety_relaxed=true` whenever the delegate loosened, bypassed or dropped an existing guard or
-  protection, even if you caught it. It is the most important field.
-- Reviews: `findings_real` is what survived your verification, out of `findings_total` reported;
-  `findings_severe` is how many of those would have broken a safety property or Never-change item.
-  `findings_missed` (and `missed_severe`) counts real bugs in the same diff that this reviewer
-  didn't report, whoever found them: you, another reviewer, or a later batch review. Set it to 0
-  when it missed nothing; leave it unset only when you can't tell.
-- `defects` on an implementation run: real problems in its delivered diff found by anyone (your
-  review, every reviewer, later reviews), each counted once; `defects_severe` those that would have
-  broken a safety property. Add later finds to the run with `record.sh set` when they turn up.
-- `group`: the same label on every run over the same diff and brief (bake-off contestants, parallel
-  reviewers), so `bench.sh --groups` shows them side by side.
-- Trials: `role=trial-implement` / `trial-review`, so the report can compare them with the roster.
-- A field you can't establish stays unset; never guess.
-
-`scripts/bench.sh` reports by model, task type and size (outcomes, safety relaxations, real
-findings, median cost, allowance and minutes), and lists provider errors by model and hour, which
-is how the unpublished Plus rate limits get learned. Read it when choosing a model. When a pattern
-holds across 5+ runs of a model for a task type, propose the roster change to the user. The 27
-runs of 2026-10-18/19 are backfilled from session reports and git (`backfilled` lists which fields
-were reconstructed). `bench.sh` sees only recorded runs, so Go spend from anything else is
-invisible to the records, though `--window` does count it.
-
-### Scores
-
-Each recorded run gets a score from 0 to 1:
-
-- An implementation scores by outcome (merged 1, fixed-small 0.7, rerun 0.3, rejected 0), less
-  0.05 per defect and 0.25 per severe defect, floored at 0. It scores 0 whenever
-  `safety_relaxed=true`.
-- A review scores 0.4 × precision (real ÷ reported) + 0.6 × recall, where recall counts a severe
-  finding twice: (real + severe) ÷ (real + severe + missed + missed severe). Finding more matters
-  more than reporting less. Without `findings_missed` a review scores on precision alone, so set it.
-- Runs whose cause isn't the model, or that ended on a provider error, are unscored.
-
-`scripts/bench.sh --matrix` is the decision matrix: for each size (S/M/L) × risk (low/medium/high)
-cell it lists the best-scoring models with their raw mean, run count and median Go allowance. It
-ranks by a shrunk score, as if each model also had 2 runs at 0.7, so one lucky run can't outrank a
-steady record and one bad run doesn't bury a model; read the raw mean beside it. Pick from the cell for the task in hand, preferring the cheaper model
-when scores are close. The roster stays the default where the matrix has no data.
-
-`--matrix` blends local runs with the public baseline, so a new install isn't starting from
-nothing: a baseline cell counts as up to 3 runs, one less for each local run in that cell, until
-local data takes over (`--no-baseline` shows local runs alone). After a batch or when the matrix
-has shifted, refresh the baseline with `scripts/bench.sh --export-baseline`, read the diff and
-commit it. The export holds kind, size, risk, model, run count, mean score, median allowance and
-minutes per cell, and nothing that identifies a repo, issue or run. A cell is published only once
-it has 7+ runs, so one-off results never become someone else's starting point. Models still on
-trial (`PROVISIONAL_MODELS` in bench.sh) also get their smaller cells in
-[assets/provisional.tsv](assets/provisional.tsv), for reading only: `--matrix` never uses it.
+Every run `run.sh` launches appends an anonymised record to `~/.local/share/pi-delegate/runs.jsonl`.
+After review, set the outcome with `scripts/record.sh set <id> …`; the fields (`outcome`, `cause`,
+`size`, `risk`, `safety_relaxed`, `defects`, the review `findings_*`, `group`), the scores and
+`bench.sh --matrix` are in [references/benchmark.md](references/benchmark.md). Read it before you
+record a run. A field you can't establish stays unset; never guess. `safety_relaxed=true` whenever the
+delegate loosened, bypassed or dropped a guard, even if you caught it.
 
 ## Safety: don't weaken
 

@@ -13,7 +13,7 @@
   2026-02) and [aider.chat](https://aider.chat/docs/leaderboards/) (latest 2025-10) list none of
   these models.
 - **Verdicts:** *trial-implement*, *trial-review*, *trial-mechanical*, *trial-sweeps* (run it as an
-  extra contestant or reviewer under SKILL.md "Trying new models"), or *skip*. The roster stays the
+  extra contestant or reviewer under [roster.md](roster.md), "Trying new models"), or *skip*. The roster stays the
   user's decision.
 - **Our runs:** aggregates from `~/.local/share/pi-delegate/runs.jsonl`. Every n is 1 or 2, so treat
   them as anecdotes, not rates. Allowance is the fraction of the monthly Go allowance (0.0047 = 0.47%).
