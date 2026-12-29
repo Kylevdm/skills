@@ -51,6 +51,12 @@ once per machine. It copies rather than links, because the jails hide `$HOME`.
 Run a project's lint, type and test gates on a worktree in a Haiku subagent, judged by exit code
 only. See [gate-run/SKILL.md](gate-run/SKILL.md).
 
+## handoff
+
+End a session's job: a short check for loose ends, a dated handoff note in the project's private memory wiki, the
+next-session pointer updated, and a prompt printed for the next session. Forked from Matt Pocock's skill of the same
+name; see [handoff/UPSTREAM.md](handoff/UPSTREAM.md). See [handoff/SKILL.md](handoff/SKILL.md).
+
 ## public-scrub
 
 Before anything goes to a public repo or a free-tier model, sweep it for household and
