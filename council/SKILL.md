@@ -8,9 +8,9 @@ description: Council review of a spec, ADR or plan by three or more pi models, w
 A **council** is several models reviewing one decision document (a spec, ADR or plan) on the same
 brief, independently, with you as **chair**. Seats find; a verifier checks every finding against the
 code; you rule and put anything that changes scope or an owner decision to the owner. Code diffs are
-not council work: they go through pi-delegate's review route.
+not council work: they go through chevron's review route.
 
-Seats run through `pi-jail` with pi-delegate's scripts, in `../pi-delegate/scripts/` from this skill's base
+Seats run through `pi-jail` with chevron's scripts, in `../chevron/scripts/` from this skill's base
 directory (the two skills are installed side by side). Its safety
 rules apply in full; read its "Safety: don't weaken" section if you haven't this session.
 
@@ -50,17 +50,17 @@ the model with the fewest council records until each has 3, then the highest sco
 median allowance breaking a tie within 0.05. `bench.sh --role review` shows records, score and
 median allowance per model and task; council records are `task=spec-review`.
 
-Check the Go window by pi-delegate's launch rule: `bench.sh --window` plus an estimate per Go seat
+Check the Go window by chevron's launch rule: `bench.sh --window` plus an estimate per Go seat
 (its `spec-review` median allowance, or 5% without data) stays within the month's pace budget and the hard caps. A Go seat that doesn't
 fit moves to `openai/gpt-6.2-sol` when sol isn't seated already, and otherwise waits.
 If the DeepSeek seat is the one that doesn't fit, run it as `vibe/deepseek-v4-1-flash-1017` first.
-There are two ChatGPT Plus accounts, `openai` and `openai-plus2` (see pi-delegate "Roster"): when
+There are two ChatGPT Plus accounts, `openai` and `openai-plus2` (see chevron "Roster"): when
 two Plus models sit, run them on different accounts, and a Plus seat that hits a rate limit moves
 to the other account.
 
 **Trial seat: `vibe/mistral-large-4-0`** (from the user, 2026-12-25). Add it as an extra seat, beside the
 three and never in place of one, with the same brief and output file. It runs in `vibe-jail`, so
-pi-delegate's "Mistral Vibe" rules (references/roster.md) apply, and everything staged in `.council/`
+chevron's "Mistral Vibe" rules (references/roster.md) apply, and everything staged in `.council/`
 goes to Mistral. Vibe seats run one at a time on a small host. Its findings are clustered, verified
 and ruled on like any other. After 5 councils, show the user its `bench.sh` numbers beside the other seats' and
 let them decide whether it joins the rotating seat.
@@ -76,7 +76,7 @@ path: `run.sh <worktree> <model> <worktree>/.council/brief-<seat>.md <doc>-counc
 writes `.council/out-<seat>.md`. A seat that exits non-zero, exits without its output file, or is
 still running after 60 minutes (stop it) is rerun once on a Plus model under a new log name
 (`<doc>-council-<seat>-r2`), or dropped and named in the report. If `run.sh` exits 4, stop and tell
-the owner (pi-delegate's "Running pi-jail from Claude Code"). Done when every seat has its output
+the owner (chevron's "Running pi-jail from Claude Code"). Done when every seat has its output
 file or is dropped.
 
 ## 3. Cluster
@@ -115,7 +115,7 @@ left. Done when no chair item is open and the document reads consistently.
   group=<doc>-council-<sha7>`, plus `issue=<N>` when the document has one. Count clusters:
   `findings_total` the clusters this seat raised; `findings_real` those upheld (CONFIRMED or PARTLY
   after your check); `findings_severe` the upheld ones that would have broken a safety property or a
-  Never-change item (pi-delegate's meaning, not the verifier's priority); `findings_missed` the
+  Never-change item (chevron's meaning, not the verifier's priority); `findings_missed` the
   upheld clusters this seat didn't raise, whoever found them (another seat, you, a later review);
   `missed_severe` those of them that are safety-severe. Add later finds with `record.sh set`.
 - Complete the verdict page, which lives where the project keeps its decision history (a wiki, a

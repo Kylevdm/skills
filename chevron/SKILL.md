@@ -1,9 +1,9 @@
 ---
-name: pi-delegate
+name: chevron
 description: Delegate coding work to cheaper models through pi inside pi-jail (or Mistral Vibe inside vibe-jail, or Claude Sonnet inside claude-jail), while Claude stays the orchestrator that plans, briefs, reviews every diff, runs the gates and commits. Use when the user says "delegate #N", "send #N to pi", "delegate to gpt/glm/kimi/vibe/sonnet", "bake off #N", "delegate spec #N" or a whole map's tickets, "pi-jail", "hold the PR", or asks to hand an issue, fix, test-writing job or second-opinion review to another model to save Claude usage. Also use when deciding unprompted whether a task should be delegated or done directly.
 ---
 
-# pi delegation
+# chevron: pi delegation
 
 `pi` (`~/.local/bin/pi`) is a multi-model coding agent over the user's ChatGPT Plus, OpenCode Go and
 DeepSeek accounts. You orchestrate: plan, brief, review every diff, run the gates, commit and open

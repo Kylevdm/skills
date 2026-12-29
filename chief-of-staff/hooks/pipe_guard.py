@@ -194,7 +194,7 @@ def options(argv, i, takes_value, stop=''):
 
 
 def script_name(path, name):
-    if name in SCRIPTS or (name == 'run.sh' and 'pi-delegate/scripts/' in path):
+    if name in SCRIPTS or (name == 'run.sh' and 'chevron/scripts/' in path):
         return name
     return None
 
