@@ -77,6 +77,18 @@ Pick the lane for a piece of work: the main session, a Haiku subagent, pi, the S
 Serve a page from a headless machine over Tailscale, send it to the owner, and stop the server
 afterwards. See [show-preview/SKILL.md](show-preview/SKILL.md).
 
+## to-tickets
+
+User-invoked: split a spec or plan into vertical-slice tickets with blocking edges, each carrying a build card (lane,
+protected paths, checks the jail can't run, wire-layout byte totals). Forked from Matt Pocock's skill of the same
+name; see [to-tickets/UPSTREAM.md](to-tickets/UPSTREAM.md). See [to-tickets/SKILL.md](to-tickets/SKILL.md).
+
+## wayfinder
+
+User-invoked: plan work too big for one session as a map of decision tickets, with research sent to jailed runs and
+"next" checked against the map's Destination. Forked from Matt Pocock's skill of the same name; see
+[wayfinder/UPSTREAM.md](wayfinder/UPSTREAM.md). See [wayfinder/SKILL.md](wayfinder/SKILL.md).
+
 ## Installing
 
 Symlink a skill into your Claude Code skills directory, so edits here are live
