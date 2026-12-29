@@ -22,7 +22,7 @@ improvements, and keep a dated wiki so the next session picks up the thread. See
 
 Review a spec, ADR or plan with three or more pi models in `pi-jail` on one brief, Claude
 chairing: findings are clustered, verified blind against the code, spot-checked, ruled on with the
-owner, and recorded in the pi-delegate benchmark. See [council/SKILL.md](council/SKILL.md).
+owner, and recorded in the chevron benchmark. See [council/SKILL.md](council/SKILL.md).
 
 ## fog
 
@@ -31,19 +31,19 @@ maps in a repository fog ledger. See [fog/SKILL.md](fog/SKILL.md); the reasoning
 behind a standalone ledger is in
 [fog/docs/adr/0001-standalone-cross-map-fog-ledger.md](fog/docs/adr/0001-standalone-cross-map-fog-ledger.md).
 
-## pi-delegate
+## chevron
 
 Hand coding work to cheaper models through `pi` inside `pi-jail`, or Mistral Vibe inside `vibe-jail`, with Claude
 briefing, reviewing every diff, running the gates and committing. See
-[pi-delegate/SKILL.md](pi-delegate/SKILL.md); `scripts/run.sh` runs one jailed
+[chevron/SKILL.md](chevron/SKILL.md); `scripts/run.sh` runs one jailed
 task and records it in a local benchmark (`scripts/bench.sh` reports on it and
 scores models by task size and risk, starting from the published baseline in
-[assets/baseline.tsv](pi-delegate/assets/baseline.tsv)),
+[assets/baseline.tsv](chevron/assets/baseline.tsv)),
 `scripts/summarize.sh` reports a run's cost and final message, and
-[references/batch.md](pi-delegate/references/batch.md) covers delegating a
+[references/batch.md](chevron/references/batch.md) covers delegating a
 whole spec's tickets onto one integration branch.
 The jails (`pi-jail`, `vibe-jail`, pi's guard extensions and per-repo protect lists)
-live in [pi-delegate/jail/](pi-delegate/jail/); run `pi-delegate/jail/install.sh`
+live in [chevron/jail/](chevron/jail/); run `chevron/jail/install.sh`
 once per machine. It copies rather than links, because the jails hide `$HOME`.
 
 ## gate-run
