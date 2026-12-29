@@ -63,5 +63,9 @@ notes.
 
 ## 7. Record
 
-Close the milestone, update the project's state or handoff notes with the version, tag SHA and
-date, and check that the next release's notes do not repeat this one's.
+- Close the milestone, and every epic or spec issue whose tickets have all shipped.
+- If the project keeps a release table, its row for this version holds the shipped date.
+- Update the project's state or handoff notes with the version, tag SHA and date.
+- Check that the next release's notes do not repeat this one's.
+
+Done when each line above is true or doesn't apply.
