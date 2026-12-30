@@ -13,7 +13,8 @@ Start a Haiku subagent (Agent tool, model `haiku`) with this brief, filled in:
 
 > Run these gates on `<absolute worktree path>`, one at a time, each in the **foreground** with a
 > 600000 ms timeout: `<commands, from the project's gate reference>`.
-> Use absolute paths. Wrap each in `bash -e -o pipefail <<'X' … X`; pipe to nothing.
+> Use absolute paths. Start each with `export TMPDIR=/tmp`: a long temp path fails tests that open
+> Unix sockets ("AF_UNIX path too long"). Wrap each in `bash -e -o pipefail <<'X' … X`; pipe to nothing.
 > Start no background work and no wait loops.
 > Reply in 10 lines or fewer: each command with its exit code; for a failure, the failing test ids
 > and the last 20 lines of output. Confirm that nothing you started is still running.

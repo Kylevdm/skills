@@ -8,8 +8,10 @@ One sync: commit local notes, rebase on the remote, push. Anything unpushed is s
 first. A finding, a conflict or a network failure stops the sync and leaves every note on disk; the
 next start tries again and says why it failed. It never force-pushes or resolves a conflict.
 
-Start also warns when the skills checkout this hook lives in is off master or behind it, since every
-agent loads its skills from there. It only reports; it never switches or pulls.
+Start also fast-forwards the skills checkout this hook lives in, since every agent loads its skills
+from there. It pulls only on master with no changed tracked files, and otherwise warns; it never
+switches branch, merges or stashes. Last, it fetches the repo the session started in, without touching
+its files, and warns when the current branch is behind its upstream.
 """
 
 import fcntl
@@ -126,13 +128,19 @@ def run():
                 print(f"Shared memory updated from another machine: {', '.join(incoming[:5])}{more}.")
 
 
-def warn_stale_skills():
+def update_skills():
     if not (SKILLS / ".git").exists():
         return
     try:
         offline = git("fetch", "-q", "origin", BRANCH, check=False, timeout=10, repo=SKILLS).returncode
         branch = git("branch", "--show-current", repo=SKILLS).stdout.strip() or "a detached commit"
         behind = int(git("rev-list", "--count", f"HEAD..origin/{BRANCH}", repo=SKILLS).stdout)
+        if behind and branch == BRANCH and not git(
+                "status", "--porcelain", "--untracked-files=no", repo=SKILLS).stdout:
+            if not git("merge", "-q", "--ff-only", f"origin/{BRANCH}", check=False,
+                       repo=SKILLS).returncode:
+                print(f"The skills checkout {SKILLS} was updated by {behind} commits.")
+                return
     except Exception as error:
         print(f"The skills checkout {SKILLS} could not be checked ({type(error).__name__}).")
         return
@@ -142,13 +150,36 @@ def warn_stale_skills():
               f"origin/{BRANCH}{note}, so skills may be out of date; tell the owner.")
 
 
+def fetch_session_repo():
+    """Fetch the repo in the current folder, where the harness starts hooks."""
+    here = Path.cwd()
+    top = git("rev-parse", "--show-toplevel", check=False, repo=here).stdout.strip()
+    if not top or Path(top).resolve() in (REPO.resolve(), SKILLS.resolve()):
+        return  # no repo, or one already fetched above
+    if git("remote", "get-url", "origin", check=False, repo=here).returncode:
+        return
+    try:
+        offline = git("fetch", "-q", "--no-recurse-submodules", "origin", check=False, timeout=10,
+                      repo=here).returncode
+    except subprocess.TimeoutExpired:
+        offline = True
+    if offline:
+        print(f"{top} could not be fetched, so its view of origin may be out of date.")
+    behind = git("rev-list", "--count", "HEAD..@{upstream}", check=False, repo=here).stdout.strip()
+    if behind not in ("", "0"):
+        print(f"{top} is {behind} commits behind its upstream; pull before relying on its files.")
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["end"]:
-        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "start"],
+        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "sync"],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
     elif sys.argv[1:] == ["start"]:
         run()
-        warn_stale_skills()
+        update_skills()
+        fetch_session_repo()
+    elif sys.argv[1:] == ["sync"]:  # the detached half of "end": nobody reads its output
+        run()
     else:
         sys.exit(1)  # not 2: a hook must never block a session

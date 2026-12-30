@@ -167,7 +167,7 @@ Treat its findings like the delegate's summary, as claims you verify before fixi
 
 The delegate's summary is a claim, not evidence. In the worktree:
 
-1. Run the project's gates yourself.
+1. Run the project's gates yourself, with `TMPDIR=/tmp` (a long temp path fails Unix-socket tests).
 2. Read the whole diff (`git -C <worktree> diff` plus `git status` for new files).
 3. Probe each named safety property directly: read the guard as it now stands, check the tests that
    pin it still assert the same thing, and look for new fallbacks, broadened excepts, default-allow
