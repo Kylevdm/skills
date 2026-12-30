@@ -8,6 +8,9 @@ run() { code=0; "$here/par-mutate.py" "$d/repo" "$pytest" "$d/breaks" 3 test_m.p
 git init -q "$d/repo"
 printf 'def cap(x):\n    return min(x, 10)\n\n\ndef unused():\n    return 1\n' > "$d/repo/m.py"
 printf 'from m import cap\n\n\ndef test_cap():\n    assert cap(20) == 10\n' > "$d/repo/test_m.py"
+# The caller's TMPDIR must reach neither the copies nor the tests: a long one breaks Unix sockets.
+printf '\n\ndef test_short_tmp():\n    import os, tempfile\n    assert tempfile.gettempdir() == "/tmp" and os.getcwd().startswith("/tmp/mut")\n' >> "$d/repo/test_m.py"
+export TMPDIR="$d/caller"; mkdir "$TMPDIR"
 git -C "$d/repo" add . ; git -C "$d/repo" -c user.name=t -c user.email=t@example.com commit -qm t
 
 printf 'cap gone\tm.py\tmin(x, 10)\tx\nsyntax\tm.py\tdef cap(x):\\n\tdef cap(x)\\n\n' > "$d/breaks"; run
