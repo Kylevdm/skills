@@ -10,7 +10,7 @@ This skill is forked from `skills/engineering/to-tickets/SKILL.md` in
   wire layout. A new step fills it in, and the quiz settles the lanes that are the user's to pick.
 - Exploring the codebase is no longer optional, because the build card needs it.
 - A ticket only a person can do is labelled `ready-for-human`; text for a public repo goes through `public-scrub`.
-- Upstream's `agents/openai.yaml` isn't carried over.
+- `agents/openai.yaml` is upstream's, unchanged: it keeps Codex from starting the skill unasked.
 - The rest is upstream's text, unchanged, so that later upstream changes are easy to compare.
 
 ## Taking upstream changes
