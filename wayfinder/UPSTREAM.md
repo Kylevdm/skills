@@ -10,7 +10,7 @@ This skill is forked from `skills/engineering/wayfinder/SKILL.md` in
   (`references/research.md`), not to Claude subagents, except for open-ended searching.
 - "Next" is checked against the map's Destination when a ticket is chosen and again when the session ends; off-route
   work and a stale Destination are named to the user (the On-route section).
-- Upstream's `agents/openai.yaml` isn't carried over.
+- `agents/openai.yaml` is upstream's, unchanged: it keeps Codex from starting the skill unasked.
 - The rest is upstream's text, unchanged, so that later upstream changes are easy to compare.
 
 ## Taking upstream changes
