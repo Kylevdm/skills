@@ -11,7 +11,8 @@ next start tries again and says why it failed. It never force-pushes or resolves
 Start also fast-forwards the skills checkout this hook lives in, since every agent loads its skills
 from there. It pulls only on master with no changed tracked files, and otherwise warns; it never
 switches branch, merges or stashes. Last, it fetches the repo the session started in, without touching
-its files, and warns when the current branch is behind its upstream.
+its files, and warns when the current branch is behind its upstream. After the pull it runs
+setup_check.py, which reports what this machine's own setup still lacks.
 """
 
 import fcntl
@@ -150,6 +151,22 @@ def update_skills():
               f"origin/{BRANCH}{note}, so skills may be out of date; tell the owner.")
 
 
+def check_setup():
+    """Run the checkout's own copy in a new process, so a check that was just pulled is the one used."""
+    script = SKILLS / "chief-of-staff" / "hooks" / "setup_check.py"
+    if not script.is_file():
+        return
+    try:
+        result = subprocess.run([sys.executable, "-I", str(script)], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True, timeout=5)
+        print(result.stdout, end="")
+        failed = result.returncode
+    except Exception:
+        failed = True
+    if failed:
+        print(f"{script} failed, so this machine's skills setup was not checked.")
+
+
 def fetch_session_repo():
     """Fetch the repo in the current folder, where the harness starts hooks."""
     here = Path.cwd()
@@ -178,6 +195,7 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["start"]:
         run()
         update_skills()
+        check_setup()
         fetch_session_repo()
     elif sys.argv[1:] == ["sync"]:  # the detached half of "end": nobody reads its output
         run()

@@ -180,6 +180,18 @@ class MemorySyncTest(unittest.TestCase):
         os.rename(self.root / "remote.git", self.root / "gone.git")
         self.assertIn("could not be fetched", self.sync(self.root / "nowhere", cwd=self.b))
 
+    def test_setup_check_is_the_one_just_pulled(self):
+        skills = self.clone("skills")
+        hooks = self.a / "chief-of-staff" / "hooks"
+        hooks.mkdir(parents=True)
+        (hooks / "setup_check.py").write_text("print('- needs a link')\n")
+        self.sync(self.a)
+        message = self.sync(self.a, skills="skills")
+        self.assertIn("updated by 1 commits", message)
+        self.assertIn("- needs a link", message)
+        (skills / "chief-of-staff/hooks/setup_check.py").write_text("raise SystemExit(1)\n")
+        self.assertIn("setup was not checked", self.sync(self.a, skills="skills"))
+
     def test_session_repo_without_origin_is_silent(self):
         git(self.root, "init", "-q", "local")
         self.assertEqual(self.sync(self.a, cwd=self.root / "local"), "")
