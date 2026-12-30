@@ -18,7 +18,7 @@ and one the owner gets to make.
 | Coordination chores: filing issues, clustering findings, wiki updates, small maps | Haiku subagent |
 | Gate runs | Haiku subagent via `gate-run` |
 | Review of a pi or Haiku diff | Fresh Opus session via `review-delegated` |
-| Reading code for notes, merging | Background Claude subagent |
+| Reading code for notes, merging | Background Claude subagent, model `haiku` or `sonnet` |
 
 A Claude subagent or fork writing code is not delegation. Build work goes through `chevron` or, when small,
 to Haiku. The Sonnet trial is a jailed run, never a subagent.

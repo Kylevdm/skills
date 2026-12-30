@@ -37,10 +37,11 @@ class MemorySyncTest(unittest.TestCase):
             git(path, "checkout", "-q", "-b", "master")
         return path
 
-    def sync(self, where, mode="start", skills="nowhere"):
+    def sync(self, where, mode="start", skills="nowhere", cwd=None):
         result = subprocess.run([sys.executable, str(HOOK), mode], capture_output=True, text=True,
                                 env=dict(os.environ, AGENT_MEMORY_DIR=str(where),
-                                         SKILLS_DIR=str(self.root / skills)), timeout=60)
+                                         SKILLS_DIR=str(self.root / skills)),
+                                cwd=cwd or self.root, timeout=60)
         self.assertEqual((result.returncode, result.stderr), (0, ""))
         return result.stdout
 
@@ -146,14 +147,51 @@ class MemorySyncTest(unittest.TestCase):
         self.sync(self.a)
         self.assertFalse((self.a / "ran").exists())
 
+    def push_from_a(self, name):
+        (self.a / name).write_text("new\n")
+        self.sync(self.a)
+
+    def test_clean_skills_checkout_is_fast_forwarded(self):
+        skills = self.clone("skills")
+        (skills / "untracked").write_text("mine\n")
+        self.push_from_a("new.md")
+        self.assertIn("updated by 1 commits", self.sync(self.a, skills="skills"))
+        self.assertTrue((skills / "new.md").exists() and (skills / "untracked").exists())
+        self.assertEqual(self.sync(self.a, skills="skills"), "")
+
+    def test_skills_checkout_with_own_commits_is_not_merged(self):
+        skills = self.clone("skills")
+        (skills / "own.md").write_text("own\n")
+        git(skills, "add", "-A")
+        git(skills, "commit", "-q", "-m", "own")
+        head = git(skills, "rev-parse", "HEAD")
+        self.push_from_a("new.md")
+        self.assertIn("1 commits behind", self.sync(self.a, skills="skills"))
+        self.assertEqual(git(skills, "rev-parse", "HEAD"), head)
+
+    def test_session_repo_is_fetched_and_left_alone(self):
+        self.push_from_a("new.md")
+        message = self.sync(self.a, cwd=self.b)
+        self.assertIn("is 1 commits behind its upstream", message)
+        self.assertFalse((self.b / "new.md").exists())
+        self.assertIn("new.md", git(self.b, "ls-tree", "--name-only", "origin/master"))
+        git(self.b, "merge", "-q", "--ff-only", "origin/master")
+        self.assertEqual(self.sync(self.a, cwd=self.b), "")
+        os.rename(self.root / "remote.git", self.root / "gone.git")
+        self.assertIn("could not be fetched", self.sync(self.root / "nowhere", cwd=self.b))
+
+    def test_session_repo_without_origin_is_silent(self):
+        git(self.root, "init", "-q", "local")
+        self.assertEqual(self.sync(self.a, cwd=self.root / "local"), "")
+
     def test_stale_skills_checkout_is_reported_and_left_alone(self):
         skills = self.clone("skills")
         self.assertEqual(self.sync(self.a, skills="skills"), "")
         git(skills, "checkout", "-q", "-b", "side")
         self.assertIn("is on side, 0 commits behind", self.sync(self.a, skills="skills"))
         git(skills, "checkout", "-q", "master")
-        (self.a / "new.md").write_text("new\n")
-        self.sync(self.a)
+        (skills / "base.md").write_text("edited\n")
+        self.push_from_a("new.md")
         self.assertIn("is on master, 1 commits behind", self.sync(self.a, skills="skills"))
         self.assertFalse((skills / "new.md").exists())
         os.rename(self.root / "remote.git", self.root / "gone.git")

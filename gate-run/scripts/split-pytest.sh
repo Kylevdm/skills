@@ -4,7 +4,7 @@
 #   split-pytest.sh <worktree> <pytest-binary> [parts]     (default 4, at most half the CPUs)
 #
 # pytest's own collection gives the file list, so nothing is left out, and each part keeps the
-# normal file order. Temp folders stay at pytest's default: a long --basetemp breaks Unix sockets.
+# normal file order. Temp folders go in /tmp whatever the caller's TMPDIR: a long path breaks Unix sockets.
 set -euo pipefail
 
 [ $# -ge 2 ] && [ $# -le 3 ] || { echo "usage: split-pytest.sh <worktree> <pytest-binary> [parts]" >&2; exit 2; }
@@ -13,6 +13,7 @@ cd "$1"; PYTEST=$2; PARTS=${3:-4}
 MAX=$(( $(nproc) / 2 )); [ "$MAX" -ge 1 ] || MAX=1
 [ "$PARTS" -le "$MAX" ] || PARTS=$MAX
 export PYTHONPATH=$PWD
+export TMPDIR=/tmp
 OUT=$(mktemp -d)
 
 "$PYTEST" --collect-only -q -rs -p no:cacheprovider >"$OUT/collect" 2>&1 || {

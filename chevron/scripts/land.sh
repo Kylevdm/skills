@@ -12,6 +12,7 @@ set -euo pipefail
 [ $# -ge 4 ] || {
   echo "usage: land.sh <integration-worktree> <ticket-worktree> <merge-message> <gate-command...>" >&2
   exit 2; }
+export TMPDIR=/tmp  # a long temp path breaks tests that open Unix sockets
 into=$1 ticket=$2 message=$3; shift 3
 
 for tree in "$into" "$ticket"; do

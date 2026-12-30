@@ -10,6 +10,7 @@ set -euo pipefail
 [ $# -ge 3 ] && [[ $2 =~ ^[1-9][0-9]*$ ]] || {
   echo "usage: locked-run.sh <lock-file> <seconds> <command> [args...]" >&2; exit 2; }
 LOCK=$1; LIMIT=$2; shift 2
+export TMPDIR=/tmp  # a long temp path breaks tests that open Unix sockets
 exec 9>>"$LOCK"
 flock -n 9 || { echo "waiting for $LOCK" >&2; flock 9; }
 SECONDS=0; code=0
