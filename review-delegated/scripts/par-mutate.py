@@ -31,7 +31,7 @@ def git(tree: str, *args: str) -> str:
 
 
 def run_tests(copy: str, pytest: str, tests: list[str]) -> tuple[int, str]:
-    env = dict(os.environ, PYTHONPATH=copy, PYTHONDONTWRITEBYTECODE="1")
+    env = dict(os.environ, PYTHONPATH=copy, PYTHONDONTWRITEBYTECODE="1", TMPDIR="/tmp")
     try:
         done = subprocess.run([pytest, "-q", "-x", "--tb=no", "-rfE", "-p", "no:cacheprovider", *tests],
                               cwd=copy, env=env, capture_output=True, text=True, timeout=LIMIT)
@@ -82,7 +82,7 @@ def main() -> int:
     jobs = min(int(sys.argv[4]), max(1, (os.cpu_count() or 2) // 2), len(lines))
     copies: queue.Queue[str] = queue.Queue()
     made: list[str] = []
-    with tempfile.TemporaryDirectory(prefix="mut") as out:  # short: long paths break Unix sockets
+    with tempfile.TemporaryDirectory(prefix="mut", dir="/tmp") as out:  # short: long paths break Unix sockets
         try:
             for i in range(jobs):
                 made.append(f"{out}/{i}")
