@@ -43,7 +43,7 @@ def jails():
     if not (HOME / ".local/bin/pi-jail").exists():
         return  # this machine doesn't delegate
     pairs = [(source / name, HOME / ".local/bin" / name)
-             for name in ("pi-jail", "vibe-jail", "claude-jail", "vibe-budget")]
+             for name in ("pi-jail", "vibe-jail", "claude-jail", "agy-jail", "vibe-budget")]
     pairs += [(path, HOME / ".pi/agent/extensions" / path.name)
               for path in sorted(source.glob("extensions/*.ts"))]
     for ours, installed in pairs:

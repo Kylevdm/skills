@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# record.sh: the delegation benchmark, one anonymised record per pi, Vibe or Claude Code run.
+# record.sh: the delegation benchmark, one anonymised record per pi, Vibe, Claude Code or Antigravity run.
 #
 #   record.sh add <run.pi.jsonl> <start-epoch> <repo-label> [log-label]
 #                                                              append a run's metrics (run.sh does this)
@@ -7,6 +7,8 @@
 #                                                              the same for a Vibe run (run-vibe.sh does this)
 #   record.sh add-claude <log-path> <start-epoch> <repo-label> <model> <5-hour points | null> <week points | null>
 #                                                              the same for a Claude Code run (run-claude.sh does this)
+#   record.sh add-agy <log-path> <start-epoch> <repo-label> <model> <week points | null>
+#                                                              the same for an Antigravity run (run-agy.sh does this)
 #   record.sh set <id|start-epoch> key=value...               add review outcomes to a record
 #   record.sh show [n]                                         print the last n records (default 10)
 #
@@ -115,6 +117,30 @@ case "${1:-}" in
           error: (if ($r and ($r.is_error | not)) or $last < 400 then null
                   elif $last == 429 then "rate_limit" else "other" end)
         }' "$LOG.claude.jsonl" | tee -a "$RUNS" | jq -r '"recorded \(.id)"'
+    ;;
+  add-agy)
+    [ $# -eq 6 ] || {
+      echo "usage: record.sh add-agy <log-path> <start-epoch> <repo-label> <model> <week points | null>" >&2; exit 2; }
+    LOG=$2; START=$3; REPO=$4; MODEL=$5; WEEK=$6
+    END=$(stat -c %Y "$LOG.agy.jsonl")
+    # allowance stays null: it means a share of a month, and this plan has a week. agy gives no cost.
+    jq -cRn --arg log "$(basename "$LOG")" --arg repo "$REPO" --arg model "$MODEL" \
+      --argjson start "$START" --argjson end "$END" --argjson week "$WEEK" '
+      [inputs | fromjson?] as $e
+      | ([$e[] | select(.event == "result") | .result] | last) as $r
+      | [$e[] | select(.event == "step_update") | .step_update | select(.state == "DONE")] as $s
+      | [$s[] | select(.step_type == "tool")] as $t
+      | {
+          id: "\($repo)/\($log)@\($start)",
+          started: ($start | todate), repo: $repo, log: $log,
+          provider: "agy", model: $model,
+          wall_s: ($end - $start), turns: ([$s[] | select(.step_type == "agent_response")] | length),
+          tool_calls: ($t | length), tool_errors: ([$t[] | select(.tool_info.error)] | length),
+          tokens: ($r.usage.total_tokens // ([$s[].usage.total_tokens // 0] | add) // 0),
+          cost_usd: null, allowance: null, agy_week_points: $week,
+          error: (if $r == null or $r.status == "SUCCESS" then null
+                  elif ($r.error // "" | test("429|RESOURCE_EXHAUSTED|quota|rate.?limit"; "i")) then "rate_limit" else "other" end)
+        }' "$LOG.agy.jsonl" | tee -a "$RUNS" | jq -r '"recorded \(.id)"'
     ;;
   set)
     [ $# -ge 3 ] || { echo "usage: record.sh set <id> key=value..." >&2; exit 2; }
