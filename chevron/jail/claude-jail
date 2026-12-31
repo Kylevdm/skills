@@ -156,9 +156,12 @@ def main():
         if os.path.isdir(f"{repo}/.venv"):
             a += ["--ro-bind", f"{repo}/.venv", f"{repo}/.venv"]; path.insert(0, f"{repo}/.venv/bin")
         prot = f"{home}/.config/pi-jail/protect/{os.path.basename(repo)}"
-        for line in open(prot) if os.path.exists(prot) else ():
-            p = line.split("#")[0].strip().rstrip("/")
-            if p and os.path.exists(f"{wt}/{p}"): a += ["--ro-bind", f"{wt}/{p}", f"{wt}/{p}"]
+        prots = [os.path.normpath(p) for line in (open(prot) if os.path.exists(prot) else ()) if (p := line.split("#")[0].strip())]
+        prots = [p for p in prots if os.path.exists(f"{wt}/{p}")]
+        # Every folder above a protected path becomes a mount too, so the jail can't rename it and put another in its place.
+        above = {"/".join(p.split("/")[:n]) for p in prots for n in range(1, p.count("/") + 1)}
+        for d in sorted(above, key=lambda d: d.count("/")): a += ["--bind", f"{wt}/{d}", f"{wt}/{d}"]
+        for p in prots: a += ["--ro-bind", f"{wt}/{p}", f"{wt}/{p}"]
         for f in glob.glob(f"{wt}/**/.env*", recursive=True, include_hidden=True):
             if os.path.isfile(f) and not f.endswith(".example") and "/node_modules/" not in f: a += ["--ro-bind", "/dev/null", f]
         env = {"HOME": home, "USER": os.environ.get("USER", "delegate"), "PATH": ":".join(path), "LANG": "C.UTF-8", "TERM": "dumb", "SHELL": "/bin/bash",
