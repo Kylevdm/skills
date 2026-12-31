@@ -5,7 +5,8 @@ Same file rules as pi-jail: empty home, only the worktree writable, git director
 Stricter in two ways:
 - No network. The only way out is a unix socket to a proxy that runs outside, in this process.
 - No login inside. The proxy adds it, and passes only model calls for <model>.
-<out-dir> gets vibe's export.json and session, plus proxy.log (method, path, model, status; never content).
+<out-dir> gets proxy.log (method, path, model, status; never content), and jail/ with vibe's export.json and session.
+Only <out-dir>/jail is writable from inside, so a run can't swap the log for a link to a file of the user's.
 `--shell <command>` in place of the vibe args runs that command in the jail instead of vibe (test-vibe-jail.sh uses it).
 No memory cap, time cap or allowance check here: scripts/run-vibe.sh adds them, so start delegated work through that.
 """
@@ -44,7 +45,7 @@ def proxy(sock, model, log):
     loop = asyncio.new_event_loop(); threading.Thread(target=loop.run_forever, daemon=True).start()
     creds = auth.default_platform_credentials("MISTRAL_API_KEY")  # vibe's own code, so a refresh is saved to the real login
     client = httpx2.Client(timeout=httpx2.Timeout(720, connect=15))
-    out = open(log, "a", buffering=1)
+    out = os.fdopen(os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600), "a", buffering=1)
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -100,7 +101,8 @@ def main():
     git = subprocess.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
     repo = os.path.dirname(git)
     if wt in (repo, home, "/") or wt.startswith(home + "/."): sys.exit(f"unsafe worktree {wt}")
-    os.makedirs(out, exist_ok=True)
+    if os.path.islink(f"{out}/jail"): sys.exit(f"{out}/jail is a symlink")
+    os.makedirs(f"{out}/jail", exist_ok=True)
     j = tempfile.mkdtemp(prefix="vibe-jail-")
     try:
         os.makedirs(f"{j}/vibe")
@@ -132,7 +134,7 @@ auto_compact_threshold = 400000
         proxy(f"{j}/proxy.sock", model, f"{out}/proxy.log")
         a = ["bwrap", "--die-with-parent", "--unshare-all", "--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
         for t in ("/tmp", "/var/tmp", "/run", "/home"): a += ["--tmpfs", t]
-        a += ["--bind", j, "/tmp/jail", "--bind", out, "/tmp/out", "--ro-bind", os.path.abspath(__file__), "/tmp/vibe_jail.py",
+        a += ["--bind", j, "/tmp/jail", "--bind", f"{out}/jail", "/tmp/out", "--ro-bind", os.path.abspath(__file__), "/tmp/vibe_jail.py",
               "--ro-bind", VENV, VENV, "--ro-bind", git, git, "--bind", wt, wt, "--ro-bind", f"{wt}/.git", f"{wt}/.git"]
         path = [f"{VENV}/bin", "/usr/local/bin", "/usr/bin", "/bin"]
         node = shutil.which("node")
