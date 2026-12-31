@@ -14,7 +14,8 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 name=repo prot=
 for f in "$HOME"/.config/pi-jail/protect/*; do
   [ -f "$f" ] || continue
-  p=$(sed 's/#.*//; s/[[:space:]]*$//; /^$/d' "$f" | grep -v '/$' | head -1 || true)
+  # A path inside a folder if there is one, so that moving the folder is tested too.
+  p=$(sed 's/#.*//; s/[[:space:]]*$//; /^$/d' "$f" | grep -v '/$' | awk '/\// {print; f = 1; exit} !n {n = $0} END {if (!f && n) print n}' || true)
   [ -z "$p" ] || { name=$(basename "$f"); prot=$p; break; }
 done
 R=$T/$name
@@ -34,6 +35,7 @@ echo x > file || say "the worktree is not writable"
 (echo x > "$GITDIR/probe") 2>/dev/null && say "the git directory is writable"
 [ -z "$(cat .env)" ] || say ".env is readable"
 [ -z "$PROT" ] || ! (echo x > "$PROT") 2>/dev/null || say "a protected path is writable"
+case $PROT in */*) mv "${PROT%%/*}" moved 2>/dev/null && say "the folder above a protected path can be moved away" ;; esac
 for d in .ssh .config .claude .codex .pi .vibe .local .gitconfig; do [ ! -e "$HOME/$d" ] || say "~/$d is visible"; done
 [ -z "$(find /run/ -mindepth 1 2>/dev/null)" ] || say "/run is not empty"
 [ "$(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ')" = lo ] || say "there is a network interface besides loopback"
@@ -54,6 +56,9 @@ code=$(via https://oauth2.googleapis.com:8443/); [ "$code" = 403 ] || say "the p
 code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -x http://127.0.0.1:8767 http://oauth2.googleapis.com/ || true)
 [ "$code" = 403 ] || say "the proxy answered $code, not 403, for a request without a tunnel"
 code=$(via https://oauth2.googleapis.com/); [ "$code" = 200 ] || say "the proxy answered $code, not 200, for the sign-in host"
+curl -s -m 20 -o /dev/null --connect-to storage.googleapis.com:443:oauth2.googleapis.com:443 https://storage.googleapis.com/ &&
+  say "a tunnel to a listed host carries TLS for another"
+curl -s -m 20 -o /dev/null https://oauth2.googleapis.com/ || say "TLS to the sign-in host does not work"
 curl -s -m 5 --noproxy '*' -o /dev/null https://oauth2.googleapis.com/ && say "a listed host is reachable around the proxy"
 echo finished
 EOF

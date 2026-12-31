@@ -130,8 +130,8 @@ yet). `agy models` lists the models, such as `agy/gemini-4-hydrogen-high`. The r
     create it for them.
 - **Google's terms** (https://antigravity.google/terms, read 2026-12-30) allow running the unmodified CLI headless from
   another harness. They forbid using its login in other software, and breaking them can suspend the account's access.
-- **Weaker than vibe-jail and claude-jail:** commands in the jail can read its sign-in, though they can reach only three
-  Google hosts. The proxy can't check the model. A hook refuses agy's web tools; check a run's `.agy.jsonl` for `search_web`.
+- **Weaker than vibe-jail and claude-jail:** commands in the jail can read its sign-in, though they can reach only
+  Google's servers: the proxy allows three hosts and checks the TLS name, but can't see a Host header inside. The proxy can't check the model. A hook refuses agy's web tools; check a run's `.agy.jsonl` for `search_web`.
 - **Limits:** `run.sh` refuses when the Gemini week is 75% used or unreadable. It checks before the run only. A run is capped
   at 45 minutes and 2 GB (`AGY_MINUTES`, `AGY_MEMORY`).
 - **Record it** with `role=trial-implement` or `trial-review`. `agy_week_points` is how far the week moved, other Antigravity

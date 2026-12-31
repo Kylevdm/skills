@@ -7,8 +7,9 @@ Same file rules as pi-jail and vibe-jail: empty home, only the worktree writable
 - The login IS inside, unlike vibe-jail and claude-jail. Google's terms bar other software from using an Antigravity login, so
   nothing here reads the token or the traffic: agy itself, unmodified, signs in and makes the calls. The jail has its own sign-in
   (LOGIN), never the desktop keyring's. Each run gets a throwaway copy of it, which a command in the jail could read but could
-  send only to HOSTS.
-- The proxy can't see inside the tunnel, so it can't check the model or stop agy's server-side web search. A hook refuses agy's web tools.
+  send only to Google's servers.
+- The proxy checks that the TLS name matches the tunnel's host, but can't see inside. A Host header for another Google service
+  could still pass, if Google's servers accept it. For the same reason it can't check the model or stop agy's server-side web search. A hook refuses agy's web tools.
 <out-dir> gets proxy.log (host and verdict; never content) and jail/agy.log. Only <out-dir>/jail is writable from inside.
 `--shell <command>` in place of the agy args runs that command in the jail, without the login (test-agy-jail.sh uses it).
 No memory cap, time cap or allowance check here: scripts/run-agy.sh adds them, so start delegated work through that.
@@ -45,8 +46,38 @@ def pump(a, b):
     except OSError: pass
 
 
+def client_hello(c):
+    """The first TLS message as sent, and the server name in it, or None if there isn't exactly one plain name."""
+    def take(n):
+        b = b""
+        while len(b) < n:
+            if not (d := c.recv(n - len(b))): raise ValueError("cut off")
+            b += d
+        return b
+    raw, msg = b"", b""
+    while len(msg) < 4 or len(msg) < 4 + int.from_bytes(msg[1:4], "big"):
+        head = take(5); n = int.from_bytes(head[3:5], "big")
+        if head[0] != 22 or not 0 < n <= 16384 or len(raw) > 65536: raise ValueError("not a TLS hello")
+        body = take(n); raw += head + body; msg += body
+    if msg[0] != 1: raise ValueError("not a TLS hello")
+    m, i = msg[4:4 + int.from_bytes(msg[1:4], "big")], 34
+    def field(size):
+        nonlocal i
+        n = int.from_bytes(m[i:i + size], "big"); v = m[i + size:i + size + n]
+        if len(m) < i + size + n: raise ValueError("bad length")
+        i += size + n; return v
+    field(1); field(2); field(1); ext = field(2); names, i, m = [], 0, ext
+    while i < len(ext):
+        kind = ext[i:i + 2]; i += 2; v = field(2)
+        if kind == b"\xfe\x0d": return raw, None  # encrypted hello: the visible name isn't the real one
+        if kind == b"\0\0": names.append(v)
+    if len(names) != 1: return raw, None
+    v = names[0]; n = int.from_bytes(v[3:5], "big")
+    return raw, v[5:].decode("latin-1").lower() if v[2:3] == b"\0" and len(v) == 5 + n else None
+
+
 def proxy(sock, hosts, log):
-    """CONNECT to port 443 of a listed host, and nothing else."""
+    """CONNECT to port 443 of a listed host, for TLS to that same host, and nothing else."""
     import socket, socketserver, threading, time
     out = os.fdopen(os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600), "a", buffering=1)
 
@@ -67,8 +98,11 @@ def proxy(sock, hosts, log):
             try: up = socket.create_connection((host, 443), 15)
             except OSError: return self.request.sendall(b"HTTP/1.1 502 unreachable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
             with up:
-                self.request.settimeout(None); up.settimeout(None)
                 self.request.sendall(b"HTTP/1.1 200 ok\r\n\r\n")
+                try: hello, name = client_hello(self.request)
+                except (ValueError, OSError): name = None
+                if name != host.lower(): return out.write(f"{time.strftime('%H:%M:%S')} TLS {host} name {ascii(name)[:80]} REFUSED\n")
+                up.sendall(hello); self.request.settimeout(None); up.settimeout(None)
                 t = threading.Thread(target=pump, args=(self.request, up), daemon=True); t.start()
                 pump(up, self.request); t.join(5)
 
@@ -161,9 +195,12 @@ def main():
         if os.path.isdir(f"{repo}/.venv"):
             a += ["--ro-bind", f"{repo}/.venv", f"{repo}/.venv"]; path.insert(0, f"{repo}/.venv/bin")
         prot = f"{home}/.config/pi-jail/protect/{os.path.basename(repo)}"
-        for line in open(prot) if os.path.exists(prot) else ():
-            p = line.split("#")[0].strip().rstrip("/")
-            if p and os.path.exists(f"{wt}/{p}"): a += ["--ro-bind", f"{wt}/{p}", f"{wt}/{p}"]
+        prots = [os.path.normpath(p) for line in (open(prot) if os.path.exists(prot) else ()) if (p := line.split("#")[0].strip())]
+        prots = [p for p in prots if os.path.exists(f"{wt}/{p}")]
+        # Every folder above a protected path becomes a mount too, so the jail can't rename it and put another in its place.
+        above = {"/".join(p.split("/")[:n]) for p in prots for n in range(1, p.count("/") + 1)}
+        for d in sorted(above, key=lambda d: d.count("/")): a += ["--bind", f"{wt}/{d}", f"{wt}/{d}"]
+        for p in prots: a += ["--ro-bind", f"{wt}/{p}", f"{wt}/{p}"]
         for f in glob.glob(f"{wt}/**/.env*", recursive=True, include_hidden=True):
             if os.path.isfile(f) and not f.endswith(".example") and "/node_modules/" not in f: a += ["--ro-bind", "/dev/null", f]
         env |= {"PATH": ":".join(path), "GIT_CONFIG_GLOBAL": "/tmp/jail/gitconfig", "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": wt}
