@@ -18,7 +18,7 @@ class SetupCheckTest(unittest.TestCase):
         self.write("skills/fog/SKILL.md")
         self.write("skills/chevron/SKILL.md")
         self.write("skills/chevron/scripts/run.sh")
-        for name in ("pi-jail", "vibe-jail", "claude-jail", "vibe-budget"):
+        for name in ("pi-jail", "vibe-jail", "claude-jail", "agy-jail", "vibe-budget"):
             self.write(f"skills/chevron/jail/{name}", name)
             self.write(f".local/bin/{name}", name)
         self.write("skills/chevron/jail/extensions/gate.ts", "gate")

@@ -16,6 +16,7 @@
 # vibe/<model> goes to run-vibe.sh instead: Mistral Vibe in vibe-jail, with its
 # own limits and log names.
 # claude/<model> goes to run-claude.sh: Claude Code in claude-jail, likewise.
+# agy/<model> goes to run-agy.sh: Gemini through the Antigravity CLI in agy-jail, likewise.
 # Long runs: launch this in the background and wait for it to exit.
 set -euo pipefail
 
@@ -27,6 +28,7 @@ LOG=$(dirname "$WT")/${4:-$(basename "$WT")}
 case "$MODEL" in
   vibe/*) exec "$(dirname "$0")/run-vibe.sh" "$WT" "${MODEL#vibe/}" "$BRIEF" "${LOG##*/}" ;;
   claude/*) exec "$(dirname "$0")/run-claude.sh" "$WT" "${MODEL#claude/}" "$BRIEF" "${LOG##*/}" ;;
+  agy/*) exec "$(dirname "$0")/run-agy.sh" "$WT" "${MODEL#agy/}" "$BRIEF" "${LOG##*/}" ;;
   openai/gpt-6-sol|openai-*/gpt-6-sol) echo "run.sh: gpt-6-sol is never used for delegation (any ChatGPT account)" >&2; exit 2 ;;
   opencode-go/*-contributor) echo "run.sh: ${MODEL#opencode-go/} trains on prompts and completions (Go contributor terms); never send it a brief" >&2; exit 2 ;;
   deepseek/*) echo "run.sh: direct deepseek/* spends paid credits; use opencode-go/* unless the user asked" >&2; exit 2 ;;

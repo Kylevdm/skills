@@ -117,6 +117,29 @@ claude/claude-sonnet-5-6 <brief> [log-name]`, full review.
 - After changing `run-claude.sh` or `record.sh`, run `scripts/test-run-claude.sh`; it makes no model call.
 
 
+## Gemini trial
+
+`agy/<model>` runs Gemini on the user's Google plan, through the Antigravity CLI in `agy-jail` (set up 2026-12-30, no run
+yet). `agy models` lists the models, such as `agy/gemini-4-hydrogen-high`. The route is the same: brief, worktree,
+`scripts/run.sh <worktree> agy/<model> <brief> [log-name]`, full review. "Trying new models" below applies.
+
+- **Two steps only the user can do, once:**
+  - Sign in for the jail: `agy-jail --login`. It is separate from their normal `agy` sign-in.
+  - Turn off **Enable Telemetry** in `/config` in `agy`, then `touch ~/.local/share/agy-jail/data-collection-off`. While it
+    is on, Google may train on prompts and code, and staff may read them. `run.sh` refuses without that file. Never
+    create it for them.
+- **Google's terms** (https://antigravity.google/terms, read 2026-12-30) allow running the unmodified CLI headless from
+  another harness. They forbid using its login in other software, and breaking them can suspend the account's access.
+- **Weaker than vibe-jail and claude-jail:** commands in the jail can read its sign-in, though they can reach only three
+  Google hosts. The proxy can't check the model. A hook refuses agy's web tools; check a run's `.agy.jsonl` for `search_web`.
+- **Limits:** `run.sh` refuses when the Gemini week is 75% used or unreadable. It checks before the run only. A run is capped
+  at 45 minutes and 2 GB (`AGY_MINUTES`, `AGY_MEMORY`).
+- **Record it** with `role=trial-implement` or `trial-review`. `agy_week_points` is how far the week moved, other Antigravity
+  use included. agy gives no cost.
+- Exit 3 means it stopped before finishing. There is no automatic retry on another model.
+- After changing `run-agy.sh` or `record.sh`, run `scripts/test-run-agy.sh`; it makes no model call.
+
+
 ## Trying new models
 
 The roster is the user's decision; the benchmark ([benchmark.md](benchmark.md)) informs it. A model joins only after a

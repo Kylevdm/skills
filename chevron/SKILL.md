@@ -67,6 +67,8 @@ Hard rules (the reasons and dates are in [references/roster.md](references/roste
 - **Mistral Vibe** (`vibe/…`) runs in `vibe-jail`, and the **Claude Sonnet trial**
   (`claude/claude-sonnet-5-6`) in `claude-jail`: five tickets, each reviewed by a Plus model too, then
   stop and show the user the numbers. Read their sections in roster.md before a run on either.
+- **Gemini** (`agy/…`, Google's Antigravity CLI in `agy-jail`) is not on the roster: only when the user asks for it.
+  Read roster.md, "Gemini trial", first.
 - **New models** join only after a trial and on the user's say-so: roster.md, "Trying new models".
   Research on the other Go models: [references/go-models.md](references/go-models.md).
 - Pass `--model` every time.
@@ -218,6 +220,9 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
 - `claude-jail` does the same for Claude Code, for the Sonnet trial and benchmark contestants. Never run `claude` outside it
   on delegated work. Its proxy also refuses the API's own web tools, URL sources and MCP servers, since those would
   reach the internet from a jail without a network. After changing it, run `jail/test-claude-jail.sh`.
+- `agy-jail` does it for Google's Antigravity CLI, with one difference: the login is inside. Google bars other software from
+  using an Antigravity login, so don't "fix" this with a proxy that adds the token. It uses its own sign-in, and its only way
+  out is a tunnel to three Google hosts. Never run `agy` outside it on delegated work. After changing it, run `jail/test-agy-jail.sh`.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.
 - pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,
