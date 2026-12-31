@@ -68,10 +68,19 @@ fi
 # Read-only overlays inside the worktree.
 args+=(--ro-bind "$WT/.git" "$WT/.git")
 if [ -f "$PROTECT" ]; then
-  while IFS= read -r p; do
-    p=${p%%#*}; p=${p%/}; p=$(echo "$p" | xargs)
-    [ -n "$p" ] && [ -e "$WT/$p" ] && args+=(--ro-bind "$WT/$p" "$WT/$p")
+  prots=() above=()
+  while IFS= read -r p || [ -n "$p" ]; do
+    p=$(echo "${p%%#*}" | xargs); p=${p%/}
+    [ -n "$p" ] && [ -e "$WT/$p" ] || continue
+    prots+=("$p")
+    while [[ $p == */* ]]; do p=${p%/*}; above+=("$p"); done
   done < "$PROTECT"
+  # Every folder above a protected path becomes a mount too, so the jail can't rename it and put
+  # another in its place. Sorted, so a folder comes before the ones inside it.
+  if [ ${#above[@]} -gt 0 ]; then
+    while IFS= read -r p; do args+=(--bind "$WT/$p" "$WT/$p"); done < <(printf '%s\n' "${above[@]}" | LC_ALL=C sort -u)
+  fi
+  for p in "${prots[@]}"; do args+=(--ro-bind "$WT/$p" "$WT/$p"); done
 fi
 while IFS= read -r -d '' f; do
   case "$f" in *.example) ;; *) args+=(--ro-bind /dev/null "$f") ;; esac
