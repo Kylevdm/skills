@@ -70,7 +70,7 @@ case "${1:-}" in
     END=$(stat -c %Y "$LOG.vibe.jsonl")
     # The last model call's status says whether the provider ended the run; a timeout is not its fault.
     last=$(awk '$2 == "POST" {s = $NF} END {print s + 0}' "$LOG.vibe/proxy.log" 2>/dev/null || echo 0)
-    export_json=$(cat "$LOG.vibe/export.json" 2>/dev/null || echo '{}')
+    export_json=$(cat "$LOG.vibe/jail/export.json" 2>/dev/null || echo '{}')
     jq -cs --arg log "$(basename "$LOG")" --arg repo "$REPO" --arg model "$MODEL" --argjson x "$export_json" \
       --argjson start "$START" --argjson end "$END" --argjson used "$USED" --argjson limit "$LIMIT" --argjson last "$last" '
       [.[] | select(.type == "effect") | .generationStatus] as $t

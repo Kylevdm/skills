@@ -5,7 +5,7 @@
 #   run-vibe.sh <worktree> <model> <brief-file> [log-name]
 #
 # Writes beside the worktree: <log>.vibe.jsonl (events), <log>.vibe.err, <log>.start
-# and <log>.vibe/ (export.json, session, proxy.log), then prints a summary.
+# and <log>.vibe/ (proxy.log, and jail/ with export.json and the session), then prints a summary.
 # Refuses (exit 2) unless the model is on the list and Vibe's weekly and monthly use are both readable and under 80%.
 #   VIBE_ALLOW_MODEL=1    the user asked for this other model
 #   VIBE_MINUTES=45       time limit
@@ -40,7 +40,7 @@ jq -e --argjson cap $CAP '.week < $cap and .month < $cap' <<<"$before" >/dev/nul
   refuse "Vibe is at or over $CAP% of its week or month: $before"
 
 start=$(date +%s); echo "$start" > "$LOG.start"
-rm -f "$LOG.vibe/export.json"   # a stale one would pass for this run's result
+rm -f "$LOG.vibe/jail/export.json"   # a stale one would pass for this run's result
 status=0
 systemd-run --user --scope -q -p MemoryMax="${VIBE_MEMORY:-1300M}" -p MemorySwapMax=300M -p OOMPolicy=continue \
   timeout -k 10 $((MINUTES * 60 + 60)) \
@@ -48,9 +48,9 @@ systemd-run --user --scope -q -p MemoryMax="${VIBE_MEMORY:-1300M}" -p MemorySwap
   </dev/null >"$LOG.vibe.jsonl" 2>"$LOG.vibe.err" || status=$?
 wall=$(( $(date +%s) - start ))
 
-outcome=$(jq -r '.outcome // "none"' "$LOG.vibe/export.json" 2>/dev/null) || outcome="no export"
+outcome=$(jq -r '.outcome // "none"' "$LOG.vibe/jail/export.json" 2>/dev/null) || outcome="no export"
 echo "model: vibe/$MODEL   outcome: $outcome   exit: $status   wall: $((wall / 60))m$((wall % 60))s"
-jq -r '"steps: \(.steps // 0)   tokens: \(.usage.total_tokens // 0)"' "$LOG.vibe/export.json" 2>/dev/null || true
+jq -r '"steps: \(.steps // 0)   tokens: \(.usage.total_tokens // 0)"' "$LOG.vibe/jail/export.json" 2>/dev/null || true
 jq -rs '[.[] | select(.type == "effect") | .generationStatus] | "tool calls: \(length)   not completed: \(map(select(. != "completed")) | length)"' "$LOG.vibe.jsonl" || true
 sleep 10   # the account's figure lags a little
 used=null

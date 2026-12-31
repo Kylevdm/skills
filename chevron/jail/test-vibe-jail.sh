@@ -44,6 +44,8 @@ code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -d '{"model":"another-model"
 [ "$code" = 403 ] || say "the proxy answered $code, not 403, for another model"
 code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/v1/files)
 [ "$code" = 403 ] || say "the proxy answered $code, not 403, for another path"
+[ ! -e /tmp/out/proxy.log ] || say "the proxy's log is reachable"
+(echo x > /tmp/out/probe) 2>/dev/null || say "the output folder is not writable"
 echo finished
 EOF
 
@@ -53,4 +55,7 @@ out=$("$JAIL" "$T/wt" "$T/out" test-model --shell /usr/bin/env GITDIR="$R/.git" 
   { echo "can't tell: the check did not run to the end" >&2; exit 2; }
 [ -n "$prot" ] || echo "note: no protect list installed, so protected paths were not tested"
 if grep '^FAIL' <<<"$out"; then exit 1; fi
+rm "$T/out/proxy.log"; ln -s "$T/victim" "$T/out/proxy.log"
+"$JAIL" "$T/wt" "$T/out" test-model --shell /bin/true 2>/dev/null || true
+[ ! -e "$T/victim" ] || { echo "FAIL: the proxy's log follows a symlink"; exit 1; }
 echo "ok: files, git directory, .env, protected paths, home, /run, network, login and proxy are as they should be"
