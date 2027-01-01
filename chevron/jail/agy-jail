@@ -120,7 +120,8 @@ def base(j, gemini, exe, home, new_session=True):
     url = f"http://127.0.0.1:{PORT}"
     env = {"HOME": home, "USER": os.environ.get("USER", "delegate"), "PATH": "/tmp/bin:/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8",
            "TERM": "dumb", "SHELL": "/bin/bash", "HTTPS_PROXY": url, "HTTP_PROXY": url, "NO_PROXY": "localhost,127.0.0.1,::1",
-           "AGY_CLI_DISABLE_AUTO_UPDATE": "true"}
+           "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
+           "GODEBUG": "tlsechgrease=0"}  # no dummy encrypted hello from agy: client_hello can't tell it from a real one, so refuses both
     return a + ["--ro-bind", f"{j}/proxy.sock", "/tmp/jail/proxy.sock", "--ro-bind", os.path.abspath(__file__), "/tmp/agy_jail.py", "--ro-bind", exe, "/tmp/bin/agy",
                 "--bind", gemini, f"{home}/.gemini"], env
 
