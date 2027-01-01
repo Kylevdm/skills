@@ -10,7 +10,7 @@
 # Exits non-zero when pi fails or the run ends on a provider error (pi itself
 # exits 0 on a 429 usage-limit error). A connect timeout or a usage-limit error
 # on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry;
-# paused while only openai is in use, 2026-12-10);
+# skipped when pi doesn't list that account on this machine);
 # a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
 # has room (<log>-go), else exits naming both limits.
 # vibe/<model> goes to run-vibe.sh instead: Mistral Vibe in vibe-jail, with its
@@ -83,6 +83,13 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
   # Both Plus accounts are in use (user, 2026-12-18): a limited run retries once on the other.
   case "$MODEL" in openai/*) other="openai-plus2/${MODEL#openai/}" ;; openai-plus2/*) other="openai/${MODEL#openai-plus2/}" ;; *) other= ;; esac
+  # Skip an account (or model) that pi doesn't list: it isn't set up on this machine.
+  # If the list can't be read, try the retry anyway.
+  if [ -n "$other" ] && models=$(pi --list-models 2>/dev/null) && [ -n "$models" ] \
+      && ! awk -v p="${other%%/*}" -v m="${other#*/}" '$1 == p && $2 == m { f = 1 } END { exit !f }' <<<"$models"; then
+    echo "run.sh: $other isn't set up on this machine; not retrying on it" >&2
+    other=
+  fi
   retry_brief=$BRIEF
   if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
     retry_brief="$LOG.retry-brief.md"
