@@ -149,7 +149,8 @@ when the window resets and ask.
 
 A Plus run that dies on a connect timeout (`UND_ERR_CONNECT_TIMEOUT`) or a usage-limit error is
 retried once by `run.sh` on the other Plus account, logged as `<log>-retry`, with a "Previous attempt"
-note added to the brief. If that account is at its usage limit too, `run.sh` moves the run to
+note added to the brief. `run.sh` skips an account that `pi --list-models` doesn't show. When no Plus account
+is left after a usage limit (not a timeout), it moves the run to
 `opencode-go/glm-5.3` (`<log>-retry-go`) while the Go window has room (last 5 hours under 15%, month
 within its pace budget); otherwise it exits 3 naming both limits. Record every failed run as
 `outcome=rerun cause=provider`.
