@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check what agy-jail blocks. Starts no agy run and makes no model call.
+# Check what agy-jail blocks, and that agy itself gets through to sign in. Makes no model call.
 #
 #   test-agy-jail.sh [jail script]      default: the agy-jail beside this file
 #
@@ -72,4 +72,10 @@ if grep '^FAIL' <<<"$out"; then exit 1; fi
 rm "$T/out/proxy.log"; ln -s "$T/victim" "$T/out/proxy.log"
 "$JAIL" "$T/wt" "$T/out" test-model --shell /bin/true 2>/dev/null || true
 [ ! -e "$T/victim" ] || { echo "FAIL: the proxy's log follows a symlink"; exit 1; }
+# The checks above use curl. agy's own TLS differs, and the proxy once refused all of it, so try agy too: a sign-in with a
+# made-up code, in a throwaway home, never the real sign-in. Google must answer that the code is bad.
+mkdir "$T/home"
+got=$({ echo not-a-real-code; sleep 20; } | HOME=$T/home timeout 40 "$JAIL" --login 2>&1) || true
+grep -q invalid_grant <<<"$got" || {
+  echo "FAIL: agy can't reach Google's sign-in host through the proxy"; grep '^Error' <<<"$got" || true; exit 1; }
 echo "ok: files, git directory, .env, protected paths, home, /run, network, login and proxy are as they should be"

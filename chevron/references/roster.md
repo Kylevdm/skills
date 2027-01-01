@@ -119,11 +119,12 @@ claude/claude-sonnet-5-6 <brief> [log-name]`, full review.
 
 ## Gemini trial
 
-`agy/<model>` runs Gemini on the user's Google plan, through the Antigravity CLI in `agy-jail` (set up 2026-12-30, no run
-yet). `agy models` lists the models, such as `agy/gemini-4-hydrogen-high`. The route is the same: brief, worktree,
+`agy/<model>` runs Gemini on the user's Google plan, through the Antigravity CLI in `agy-jail` (set up 2026-12-30; first
+runs 2027-01-01, in Kylevdm/pi-bench). `agy models` lists the models, such as `agy/gemini-4-hydrogen-high`. The route is the same: brief, worktree,
 `scripts/run.sh <worktree> agy/<model> <brief> [log-name]`, full review. "Trying new models" below applies.
 
-- **Two steps only the user can do, once:**
+- **Private repos are fine** (from the user, 2027-01-01). Protect lists and the trial rules still apply.
+- **Two steps only the user can do, once per machine** (done on atlantis, 2027-01-01):
   - Sign in for the jail: `agy-jail --login`. It is separate from their normal `agy` sign-in.
   - Turn off **Enable Telemetry** in `/config` in `agy`, then `touch ~/.local/share/agy-jail/data-collection-off`. While it
     is on, Google may train on prompts and code, and staff may read them. `run.sh` refuses without that file. Never
