@@ -16,8 +16,10 @@ No memory cap, time cap or allowance check here: scripts/run-agy.sh adds them, s
 """
 import json, os, sys
 PORT = 8767
-HOSTS = {"oauth2.googleapis.com", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com"}
-LOGIN_HOSTS = HOSTS | {"www.googleapis.com"}  # account lookup at sign-in; no model or repo code runs then
+# www.googleapis.com: agy 1.6.7 checks the account there (oauth2/v2/userinfo) before every run and won't start without it.
+# The proxy can't see paths, so this opens every API on that host to the jail; owner's decision, 2027-01-01.
+HOSTS = {"oauth2.googleapis.com", "cloudcode-pa.googleapis.com", "daily-cloudcode-pa.googleapis.com", "www.googleapis.com"}
+LOGIN_HOSTS = HOSTS
 LOGIN = os.path.expanduser("~/.local/share/agy-jail/login")
 WEB = "search_web|read_url.*|open_browser.*|browser.*|execute_url.*|download_url.*"
 HOOK = """echo '{"decision":"deny","reason":"agy-jail: no web access"}'"""

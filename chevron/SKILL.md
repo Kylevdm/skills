@@ -223,7 +223,7 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
   reach the internet from a jail without a network. After changing it, run `jail/test-claude-jail.sh`.
 - `agy-jail` does it for Google's Antigravity CLI, with one difference: the login is inside. Google bars other software from
   using an Antigravity login, so don't "fix" this with a proxy that adds the token. It uses its own sign-in, and its only way
-  out is a tunnel to three Google hosts. Never run `agy` outside it on delegated work. After changing it, run `jail/test-agy-jail.sh`.
+  out is a tunnel to four Google hosts (www.googleapis.com among them, which agy needs for an account check before each run). Never run `agy` outside it on delegated work. After changing it, run `jail/test-agy-jail.sh`.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.
 - pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,
