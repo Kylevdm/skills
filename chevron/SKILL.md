@@ -236,7 +236,8 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
   unreadable and the git dir read-only (no commits); mounts pi itself, its extensions and settings
   read-only, and gives each run a new agent folder; clears the environment.
 - **No network and no login in pi-jail.** A proxy outside adds the login and passes only calls for the one model
-  chosen at the start, so `/model` can't switch and local models don't work there. pi, run outside by the proxy, renews
+  chosen at the start, so `/model` can't switch. A local model (provider `ollama` in
+  `~/.pi/agent/models.json`) goes only to the server at `127.0.0.1:18099`, with no login. pi, run outside by the proxy, renews
   the ChatGPT login. `pi-jail --check <provider/model>` says whether a model is taken. Calls and refusals, without
   content, are in `~/.cache/pi-jail/proxy.log`: look there when a run ends on a `pi-jail:` error.
 - **Limits** in pi-jail: 2 GB of memory, 512 processes, and 45 minutes unless it is interactive (exit 124). Raise one

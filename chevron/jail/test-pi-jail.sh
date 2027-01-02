@@ -24,6 +24,12 @@ cat > "$AGENT/auth.json" <<'EOF'
  "opencode-go": {"type": "api_key", "key": "FAKE-LOGIN-go"}}
 EOF
 cp "$HOME/.pi/agent/models-store.json" "$AGENT/models-store.json"  # the model list; holds no login
+cat > "$AGENT/models.json" <<'EOF'
+{"providers": {"ollama": {"baseUrl": "http://192.0.2.1:9/v1", "api": "openai-completions", "apiKey": "FAKE-LOGIN-local", "headers": {"x-a": "FAKE-LOGIN-header"},
+  "models": [{"id": "local-m", "name": "Local", "reasoning": true, "input": ["text"], "contextWindow": 65536, "maxTokens": 1024, "headers": {"x-b": "FAKE-LOGIN-model"}, "baseUrl": "http://192.0.2.1:9/v1",
+    "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}, "compat": {"supportsDeveloperRole": false, "thinkingFormat": "qwen-chat-template"}},
+   {"id": "other-api", "api": "openai-responses"}, {"id": "twice"}, {"id": "twice"}]}}}
+EOF
 printf 'guard/deep/file  # a comment\nguarddir/\n' > "$T/home/.config/pi-jail/protect/owner/repo"
 echo none > "$T/home/.config/pi-jail/protect/owner/another"
 
@@ -158,6 +164,15 @@ def connect(host):
     hosts.append(host)
     if mode[0] == "timeout": raise TimeoutError
     return http.client.HTTPConnection("127.0.0.1", srv.server_port)
+# Where the real connect() goes, noted without connecting: only the local model server may be reached without TLS.
+dialled, real_dial = [], (http.client.HTTPConnection.connect, http.client.HTTPSConnection.connect)
+def dial(self): dialled.append((type(self).__name__, self.host, self.port)); raise OSError
+http.client.HTTPConnection.connect = http.client.HTTPSConnection.connect = dial
+for host in sorted({r[0] for apis in m.ROUTES.values() for r in apis.values()}):
+    try: m.connect(host)
+    except OSError: pass
+http.client.HTTPConnection.connect, http.client.HTTPSConnection.connect = real_dial
+if set(dialled) != {("HTTPConnection", "127.0.0.1", 18099), ("HTTPSConnection", "api.openai.com", 443), ("HTTPSConnection", "opencode.ai", 443)}: say(f"the proxy would connect to {set(dialled)}")
 m.connect = connect
 
 def errors(): return open(f"{T}/err", errors="replace").read()
@@ -202,6 +217,12 @@ for name, host, path, key in (("openai/gpt-6.2-sol", "api.openai.com", "/v1/resp
     if "custom model id" in errors(): say(f"pi doesn't know {name} in the jail")
     if "FAKE-LOGIN" not in seen[0][1].get(key, ""): say(f"{name} was sent without its login")
     if name.startswith("openai/") and {"max_output_tokens", "prompt_cache_options", "prompt_cache_retention"} & set(seen[0][2]): say("pi sent fields that a ChatGPT login is refused with")
+seen.clear(); hosts.clear(); code, out = run(*pi, "--model", "ollama/local-m", "Say ok.")
+if code != 0 or "all good" not in last(out): say(f"pi didn't finish a run with a local model: {code} {last(out)[-300:]} {errors()[-300:]}")
+else:
+    if set(hosts) != {"127.0.0.1:18099"} or seen[0][0] != "/v1/chat/completions": say(f"the local model's calls went to {hosts} {seen[0][0]}")
+    if "FAKE-LOGIN" in json.dumps(seen): say("a login was sent to the local model server")
+    if not (seen[0][2].get("chat_template_kwargs") or {}).get("enable_thinking"): say("a local model's own settings don't reach pi in the jail")
 mode[0] = "echo"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
 if "FAKE-LOGIN" in out or "Incorrect login" not in error(out): say(f"a login in a provider's error reaches the jail: {last(out)[-300:]}")
 mode[0] = "packed"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
@@ -260,7 +281,7 @@ for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
 p = subprocess.run([jail, "--limited", "1M", "1", "/bin/echo", "went on"], capture_output=True, text=True)
 if p.returncode == 0 or "went on" in p.stdout or "limits don't hold" not in p.stderr: say(f"the jail starts without its limits: {p.returncode} {p.stderr[-200:]}")
 
-for name in ("openai-plus2/gpt-6.2-sol", "openai/gpt-6-sol", "openai/gpt-6-sol:high", "openai/gpt-6.1-sol", "opencode-go/x-contributor", "deepseek/x", "openai/unknown", "opencode-go/gemini-4-argon", "openai/gpt-6.2-sol:x"):
+for name in ("openai-plus2/gpt-6.2-sol", "openai/gpt-6-sol", "openai/gpt-6-sol:high", "openai/gpt-6.1-sol", "opencode-go/x-contributor", "deepseek/x", "openai/unknown", "opencode-go/gemini-4-argon", "openai/gpt-6.2-sol:x", "ollama/unknown", "ollama/other-api", "ollama/twice"):
     must(f"{name} was accepted", "refused", *pi, "--model", name, "x")
 must("a model given twice was accepted", "refused", "--model", "openai/gpt-6.2-sol", "--model", "openai/gpt-6.2-sol")
 # Claude's request shape has its own ways to reach out.
