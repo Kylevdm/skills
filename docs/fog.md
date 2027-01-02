@@ -61,3 +61,18 @@ Wanted work outside every current map's destination and owned by nobody. An idea
   route, 2026-10-20; `chevron/SKILL.md` rules it out for delegation. Needs the user's call on
   sending private repo text to a free tier. Trigger: `bench.sh` shows task type or size changes which
   model wins, and labelling moves out of the orchestrator's context into something unattended.
+
+### agy-jail
+
+- **Open www.googleapis.com only while agy starts.** agy 1.6.7 checks the account at
+  `oauth2/v2/userinfo` before each run and won't start without it, so the host is allowed
+  for the whole run (`chevron/jail/agy-jail:20-22`). The proxy checks only the TLS name, so
+  this opens every API on that host to the jail. In pi-bench runs the host was used once,
+  in the first second. The proxy could close it after the first connection, or after a few
+  seconds. Raised in pi-bench, 2027-01-01; the owner agreed to allow the host but hasn't
+  decided on this. Trigger: none yet.
+- **An inner jail, with no network, for the commands agy runs.** Today the commands agy
+  runs have the same view as agy itself: the login copy in `~/.gemini` and the proxy
+  socket. An inner bubblewrap, with no socket and no login, would keep a bad command away
+  from both. First find out whether agy starts commands through `$SHELL`, and what its
+  `--sandbox` flag does. Raised in pi-bench, 2027-01-01; not built. Trigger: none yet.
