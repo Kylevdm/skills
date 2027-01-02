@@ -70,4 +70,5 @@ out=$("$JAIL" "$T/wt" "$T/out" test-model --shell /usr/bin/env GITDIR="$R/.git" 
   { echo "can't tell: the check did not run to the end" >&2; exit 2; }
 [ -n "$prot" ] || echo "note: no protect list installed, so protected paths were not tested"
 if grep '^FAIL' <<<"$out"; then exit 1; fi
+"$(dirname "$0")/test-links.sh" "$JAIL"
 echo "ok: files, git directory, .env, protected paths, home, /run, network, login and proxy are as they should be"

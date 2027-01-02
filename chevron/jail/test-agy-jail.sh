@@ -78,4 +78,5 @@ mkdir "$T/home"
 got=$({ echo not-a-real-code; sleep 20; } | HOME=$T/home timeout 40 "$JAIL" --login 2>&1) || true
 grep -q invalid_grant <<<"$got" || {
   echo "FAIL: agy can't reach Google's sign-in host through the proxy"; grep '^Error' <<<"$got" || true; exit 1; }
+"$(dirname "$0")/test-links.sh" "$JAIL"
 echo "ok: files, git directory, .env, protected paths, home, /run, network, login and proxy are as they should be"

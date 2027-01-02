@@ -58,4 +58,5 @@ if grep '^FAIL' <<<"$out"; then exit 1; fi
 rm "$T/out/proxy.log"; ln -s "$T/victim" "$T/out/proxy.log"
 "$JAIL" "$T/wt" "$T/out" test-model --shell /bin/true 2>/dev/null || true
 [ ! -e "$T/victim" ] || { echo "FAIL: the proxy's log follows a symlink"; exit 1; }
+"$(dirname "$0")/test-links.sh" "$JAIL"
 echo "ok: files, git directory, .env, protected paths, home, /run, network, login and proxy are as they should be"
