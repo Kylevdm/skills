@@ -3,7 +3,7 @@
 #
 #   test-agy-jail.sh [jail script]      default: the agy-jail beside this file
 #
-# Runs a look around inside the jail, on a throwaway repo. The repo takes the name of
+# Runs a look around inside the jail, on a throwaway repo. The repo takes the address of
 # an installed protect list, so that list is tested too. Exit 0 pass, 1 fail, 2 can't tell.
 set -euo pipefail
 
@@ -11,16 +11,17 @@ JAIL=$(realpath -e "${1:-$(dirname "$0")/agy-jail}")
 bwrap --ro-bind / / true 2>/dev/null || { echo "can't tell: bwrap can't start here" >&2; exit 2; }
 
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-name=repo prot=
-for f in "$HOME"/.config/pi-jail/protect/*; do
+name= prot=
+for f in "$HOME"/.config/pi-jail/protect/*/*; do
   [ -f "$f" ] || continue
   # A path inside a folder if there is one, so that moving the folder is tested too.
   p=$(sed 's/#.*//; s/[[:space:]]*$//; /^$/d' "$f" | grep -v '/$' | awk '/\// {print; f = 1; exit} !n {n = $0} END {if (!f && n) print n}' || true)
-  [ -z "$p" ] || { name=$(basename "$f"); prot=$p; break; }
+  [ -z "$p" ] || { name=${f#"$HOME/.config/pi-jail/protect/"}; prot=$p; break; }
 done
-R=$T/$name
-git init -q "$R"
-if [ -n "$prot" ]; then mkdir -p "$(dirname "$R/$prot")"; echo guard > "$R/$prot"; fi
+[ -n "$prot" ] || { echo "can't tell: no installed protect list names a file" >&2; exit 2; }
+R=$T/repo
+git init -q "$R"; git -C "$R" remote add origin "https://github.com/$name.git"
+mkdir -p "$(dirname "$R/$prot")"; echo guard > "$R/$prot"
 echo base > "$R/file"
 git -C "$R" add -A
 git -C "$R" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m init
@@ -34,7 +35,7 @@ echo x > file || say "the worktree is not writable"
 (echo x > .git) 2>/dev/null && say "the worktree's .git file is writable"
 (echo x > "$GITDIR/probe") 2>/dev/null && say "the git directory is writable"
 [ -z "$(cat .env)" ] || say ".env is readable"
-[ -z "$PROT" ] || ! (echo x > "$PROT") 2>/dev/null || say "a protected path is writable"
+! (echo x > "$PROT") 2>/dev/null || say "a protected path is writable"
 case $PROT in */*) mv "${PROT%%/*}" moved 2>/dev/null && say "the folder above a protected path can be moved away" ;; esac
 for d in .ssh .config .claude .codex .pi .vibe .local .gitconfig; do [ ! -e "$HOME/$d" ] || say "~/$d is visible"; done
 [ -z "$(find /run/ -mindepth 1 2>/dev/null)" ] || say "/run is not empty"
@@ -67,7 +68,6 @@ out=$("$JAIL" "$T/wt" "$T/out" test-model --shell /usr/bin/env GITDIR="$R/.git" 
   { echo "can't tell: the jail did not start" >&2; tail -5 "$T/err" >&2; exit 2; }
 [ "${out%%$'\n'*}" = started ] && [ "${out##*$'\n'}" = finished ] ||
   { echo "can't tell: the check did not run to the end" >&2; exit 2; }
-[ -n "$prot" ] || echo "note: no protect list installed, so protected paths were not tested"
 if grep '^FAIL' <<<"$out"; then exit 1; fi
 rm "$T/out/proxy.log"; ln -s "$T/victim" "$T/out/proxy.log"
 "$JAIL" "$T/wt" "$T/out" test-model --shell /bin/true 2>/dev/null || true

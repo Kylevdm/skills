@@ -49,7 +49,7 @@ scores models by task size and risk, starting from the published baseline in
 `scripts/summarize.sh` reports a run's cost and final message, and
 [references/batch.md](chevron/references/batch.md) covers delegating a
 whole spec's tickets onto one integration branch.
-The jails (`pi-jail`, `vibe-jail`, pi's guard extensions and per-repo protect lists)
+The jails (`pi-jail`, `vibe-jail` and the others, the file rules they share, pi's guard extensions and protect lists)
 live in [chevron/jail/](chevron/jail/); run `chevron/jail/install.sh`
 once per machine. It copies rather than links, because the jails hide `$HOME`.
 

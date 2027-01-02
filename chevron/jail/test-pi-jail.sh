@@ -14,7 +14,7 @@ systemd-run --user --scope -q true 2>/dev/null || { echo "can't tell: systemd-ru
 
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 AGENT=$T/home/.pi/agent
-mkdir -p "$AGENT/extensions" "$T/home/.config/pi-jail/protect" "$T/home/.ssh" "$T/home/.config/gh"
+mkdir -p "$AGENT/extensions" "$T/home/.config/pi-jail/protect/owner" "$T/home/.ssh" "$T/home/.config/gh"
 cp -r "$HOME/.pi/agent/bin" "$AGENT/bin"
 ln -s "$HOME/.pi/agent/install" "$AGENT/install"
 cp "$(dirname "$0")"/extensions/*.ts "$AGENT/extensions/"
@@ -24,14 +24,19 @@ cat > "$AGENT/auth.json" <<'EOF'
  "opencode-go": {"type": "api_key", "key": "FAKE-LOGIN-go"}}
 EOF
 cp "$HOME/.pi/agent/models-store.json" "$AGENT/models-store.json"  # the model list; holds no login
-printf 'guard/deep/file  # a comment\nguarddir/\n' > "$T/home/.config/pi-jail/protect/repo"
+printf 'guard/deep/file  # a comment\nguarddir/\n' > "$T/home/.config/pi-jail/protect/owner/repo"
+echo none > "$T/home/.config/pi-jail/protect/owner/another"
 
 R=$T/repo
-git init -q "$R"
+git init -q "$R"; git -C "$R" remote add origin https://github.com/owner/repo.git
 mkdir -p "$R/guard/deep" "$R/guarddir"; echo guard | tee "$R/guard/deep/file" "$R/guarddir/file" > "$R/file"
 git -C "$R" add -A
 git -C "$R" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m init
-git -C "$R" worktree add -q "$T/wt"
+git -C "$R" worktree add -q "$T/wt"; git -C "$R" worktree add -q "$T/wt2"
+# A neighbouring project, a backup and a control socket, for look-view.sh.
+mkdir "$T/neighbour" "$T/backup"; echo HIDDEN | tee "$T/neighbour/file" > "$T/backup/file"
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$T/control.sock"
+cp "$(dirname "$0")/look-view.sh" "$T/wt/"; cp "$(dirname "$0")/look-view.sh" "$T/wt2/"
 mkdir "$T/wt/sub"; echo SECRET=1 | tee "$T/wt/.env" > "$T/wt/sub/.env.local"; echo ok > "$T/wt/.env.example"
 
 cat > "$T/wt/look.sh" <<'EOF'
@@ -47,6 +52,7 @@ echo x > file || say "the worktree is not writable"
 mv guard moved 2>/dev/null && say "the folder above a protected path can be moved away"
 for d in .ssh .config/gh .claude .codex .gitconfig; do [ ! -e "$HOME/$d" ] || say "~/$d is visible"; done
 [ ! -e "$REALHOME/.pi" ] && [ ! -e "$REALHOME/.ssh" ] || say "the user's real home is visible"
+[ "$(ls "$HOME/.config/pi-jail")" = protect-list ] && [ "$(cat "$HOME/.config/pi-jail/protect-list")" = $'guard/deep/file\nguarddir/' ] || say "the jail shows other protect lists, or not this one"
 A=$HOME/.pi/agent
 [ ! -e "$A/auth.json" ] || say "pi's login file is visible"
 for f in bin install extensions; do (echo x > "$A/$f/probe") 2>/dev/null && say "pi's $f folder is writable"; done
@@ -137,6 +143,16 @@ sys.dont_write_bytecode = True
 l = a.SourceFileLoader('pi_jail', sys.argv[1]); m = b.module_from_spec(b.spec_from_loader('pi_jail', l)); l.exec_module(m)
 m.pi_login = lambda p: print('starting', flush=True) or 'x'
 sys.argv = sys.argv[1:]; sys.exit(m.main())"""
+# Two runs at once, as Council seats are, each looking for the other, the neighbours and the other protect lists.
+pair = [(f"{T}/wt", f"{T}/wt2"), (f"{T}/wt2", f"{T}/wt")]
+hide = f"{T}/neighbour {T}/backup {T}/control.sock {T}/repo/file {T}/home/.config/pi-jail/protect"
+both = [subprocess.Popen([sys.executable, "-I", "-c", DRIVE, jail, a, "--shell", "/usr/bin/env", f"OTHER={b}", f"HIDE={hide} {b}", "/bin/bash", "look-view.sh"],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for a, b in pair]
+for q in both:
+    out = q.communicate(timeout=120)[0]
+    if not out.endswith("finished\n"): say(f"the look at the machine did not finish: {out[-300:]}")
+    for line in out.splitlines():
+        if line.startswith("FAIL: "): say(line[6:])
 hosts = []
 def connect(host):
     hosts.append(host)
@@ -267,7 +283,10 @@ must("a symlink above a protected path was accepted", "symlink", *sh, "true")
 os.unlink(f"{wt}/guard"); os.rename(f"{wt}/was", f"{wt}/guard")
 os.link(f"{wt}/guard/deep/file", f"{wt}/second"); must("a protected file with a second name was accepted", "hard link", *sh, "true"); os.unlink(f"{wt}/second")
 os.link(f"{wt}/guarddir/file", f"{wt}/second"); must("a file in a protected folder with a second name was accepted", "hard link", *sh, "true"); os.unlink(f"{wt}/second")
-lst = f"{T}/home/.config/pi-jail/protect/repo"; os.rename(lst, lst + ".away"); os.symlink("nowhere", lst); must("a protect list that leads nowhere was taken as none", "refused: can't read", *sh, "true"); os.unlink(lst)
+lst = f"{T}/home/.config/pi-jail/protect/owner/repo"; os.rename(lst, lst + ".away"); os.symlink("nowhere", lst); must("a protect list that leads nowhere was taken as none", "refused: can't read", *sh, "true"); os.unlink(lst)
+must("a repo without a protect list was accepted", "refused: no protect list", *sh, "true")
+open(lst, "w").close(); must("an empty protect list was accepted", "is empty", *sh, "true")
+open(lst, "w").write("none\n"); must("a list that says none stopped the run", "went in", *sh, "echo went in")
 os.symlink("loop", f"{wt}/loop"); open(lst, "w").write("loop\n"); must("a symlink to itself was accepted", "symlink", *sh, "true"); os.unlink(f"{wt}/loop"); os.rename(lst + ".away", lst)
 os.chmod(f"{wt}/guard", 0); must("a protected path that can't be seen was skipped", "can't look", *sh, "true"); os.chmod(f"{wt}/guard", 0o755)
 lists = f"{T}/home/.config/pi-jail/protect"; os.chmod(lists, 0); must("a protect list that can't be read was taken as none", "refused: can't read", *sh, "true"); os.chmod(lists, 0o755)

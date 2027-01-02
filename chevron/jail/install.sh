@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install pi-jail, vibe-jail, claude-jail, agy-jail, vibe-budget, the pi guard extensions and the protect lists from this directory.
+# Install pi-jail, vibe-jail, claude-jail, agy-jail, their shared jail_files.py, vibe-budget, the pi guard extensions and the protect lists from this directory.
 #
 #   chevron/jail/install.sh [--force]
 #
@@ -28,8 +28,20 @@ put() { # src dest mode
 }
 
 for f in pi-jail vibe-jail claude-jail agy-jail vibe-budget; do put "$SRC/$f" "$HOME/.local/bin/$f" 755; done
+put "$SRC/jail_files.py" "$HOME/.local/bin/jail_files.py" 644
 for f in "$SRC"/extensions/*.ts; do put "$f" "$HOME/.pi/agent/extensions/$(basename "$f")" 644; done
-for f in "$SRC"/protect/*; do put "$f" "$HOME/.config/pi-jail/protect/$(basename "$f")" 644; done
+LISTS=$HOME/.config/pi-jail/protect
+for f in "$SRC"/protect/*/*; do
+  name=${f#"$SRC/protect/"}
+  # Lists used to be named after the repo's folder alone. This machine's copy can have entries of its own, so start from it.
+  if [ ! -e "$LISTS/$name" ] && [ -f "$LISTS/${name#*/}" ]; then
+    mkdir -p "$LISTS/${name%/*}"; cp "$LISTS/${name#*/}" "$LISTS/$name"; echo "copied: $LISTS/${name#*/} to $LISTS/$name"
+  fi
+  put "$f" "$LISTS/$name" 644
+done
+for f in "$LISTS"/*; do
+  [ ! -f "$f" ] || echo "note: $f is no longer read; the list must be at $LISTS/<owner>/<repo>, in lower case (delete the old one once every jail is up to date)" >&2
+done
 
 [ $drift -eq 0 ] || echo "install: some files differ; diff them, then rerun with --force to take this repo's copy" >&2
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "note: add ~/.local/bin to PATH" ;; esac

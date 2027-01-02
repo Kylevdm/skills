@@ -27,6 +27,9 @@ LOG=$(dirname "$WT")/${4:-$(basename "$WT")}
 [ -s "$BRIEF" ] || { echo "run.sh: brief $BRIEF is empty or missing" >&2; exit 2; }
 # A brief can sit in the worktree, where an earlier run could have put a link to something outside the jail.
 [ -f "$BRIEF" ] && [ ! -L "$BRIEF" ] || { echo "run.sh: brief $BRIEF is a link, or not a plain file" >&2; exit 2; }
+# The jails refuse a repo without a usable protect list too, but only after a log is written. pi-jail says why.
+pi-jail --policy "$WT" >/dev/null || {
+  echo "run.sh: not starting without the repo's protect list (if pi-jail printed its help, it is an old one: see jail/install.sh)" >&2; exit 2; }
 case "$MODEL" in
   vibe/*) exec "$(dirname "$0")/run-vibe.sh" "$WT" "${MODEL#vibe/}" "$BRIEF" "${LOG##*/}" ;;
   claude/*) exec "$(dirname "$0")/run-claude.sh" "$WT" "${MODEL#claude/}" "$BRIEF" "${LOG##*/}" ;;

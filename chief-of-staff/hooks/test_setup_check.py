@@ -18,13 +18,13 @@ class SetupCheckTest(unittest.TestCase):
         self.write("skills/fog/SKILL.md")
         self.write("skills/chevron/SKILL.md")
         self.write("skills/chevron/scripts/run.sh")
-        for name in ("pi-jail", "vibe-jail", "claude-jail", "agy-jail", "vibe-budget"):
+        for name in ("pi-jail", "vibe-jail", "claude-jail", "agy-jail", "jail_files.py", "vibe-budget"):
             self.write(f"skills/chevron/jail/{name}", name)
             self.write(f".local/bin/{name}", name)
         self.write("skills/chevron/jail/extensions/gate.ts", "gate")
         self.write(".pi/agent/extensions/gate.ts", "gate")
-        self.write("skills/chevron/jail/protect/repo", "src/guard.py  # why\ndocs/\n")
-        self.write(".config/pi-jail/protect/repo", "docs\nsrc/guard.py\n")
+        self.write("skills/chevron/jail/protect/owner/repo", "src/guard.py  # why\ndocs/\n")
+        self.write(".config/pi-jail/protect/owner/repo", "docs\nsrc/guard.py\n")
         self.links = self.home / ".claude/skills"
         self.links.mkdir(parents=True)
         for name in ("fog", "chevron"):
@@ -83,11 +83,11 @@ class SetupCheckTest(unittest.TestCase):
         self.assertIn("extensions/gate.ts is missing or differs", found)
 
     def test_protect_list_may_add_but_not_lack_entries(self):
-        self.write(".config/pi-jail/protect/repo", "docs/\nsrc/guard.py\nextra/\n")
+        self.write(".config/pi-jail/protect/owner/repo", "docs/\nsrc/guard.py\nextra/\n")
         self.assertEqual(self.check(), [])
-        self.write(".config/pi-jail/protect/repo", "docs/\n# src/guard.py\n")
+        self.write(".config/pi-jail/protect/owner/repo", "docs/\n# src/guard.py\n")
         self.only("does not protect src/guard.py")
-        (self.home / ".config/pi-jail/protect/repo").unlink()
+        (self.home / ".config/pi-jail/protect/owner/repo").unlink()
         self.only("does not protect docs, src/guard.py")
 
     def test_machine_without_jails_is_not_told_to_install_them(self):

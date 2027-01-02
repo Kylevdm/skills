@@ -11,7 +11,8 @@ stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/
 stub bwrap 'exit 0'
 # Plus models end on the error in $T/error; any other model finishes. Each call is noted in $T/calls.
 # --check takes the models listed in $T/models.
-stub pi-jail 'if [ "$1" = --check ]; then grep -qxF "${2%%/*} ${2#*/}" "$T/models"; exit; fi
+stub pi-jail 'if [ "$1" = --policy ]; then [ ! -e "$T/no-list" ]; exit; fi
+if [ "$1" = --check ]; then grep -qxF "${2%%/*} ${2#*/}" "$T/models"; exit; fi
 while [ "$1" != --model ]; do shift; done; echo "$2" >>"$T/calls"; echo "${!#}" >>"$T/briefs"
 if [ -e "$T/swap" ]; then ln -sf "$T/outside" "$T/brief.md"; fi
 case "$2" in
@@ -47,4 +48,9 @@ reset "$both"; echo UND_ERR_CONNECT_TIMEOUT >"$tmp/error"; run openai/gpt-6.2-so
 reset "$one"; rm -f "$tmp/briefs"; echo OUTSIDE >"$tmp/outside"; touch "$tmp/swap"; run openai/gpt-6.2-sol; check "a brief swapped during the run is not read again" 0 "openai/gpt-6.2-sol $GO"
 if grep -q OUTSIDE "$tmp/briefs" || [ "$(grep -c "^the brief" "$tmp/briefs")" != 2 ]; then echo "FAIL the retry's brief is not the first one"; fail=1; fi
 rm "$tmp/swap"; reset "$one"; touch "$tmp/calls"; run openai/gpt-6.2-sol; check "a brief that is a link is refused" 2 ""
+rm -f "$tmp/brief.md" "$tmp/log.start"; echo "the brief" >"$tmp/brief.md"; touch "$tmp/no-list"
+for m in openai/gpt-6.2-sol vibe/x claude/x agy/x; do
+  reset "$one"; touch "$tmp/calls"; run "$m"; check "no protect list: $m is not started" 2 ""
+  if [ -e "$tmp/log.start" ] || ! grep -q "protect list" <<<"$out"; then echo "FAIL $m wrote a log, or gave another reason"; fail=1; fi
+done
 exit $fail
