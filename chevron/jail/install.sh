@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Install pi-jail, vibe-jail, claude-jail, agy-jail, vibe-budget, the pi guard extensions and the protect lists from this directory.
+# Install pi-jail, vibe-jail, claude-jail, agy-jail, their shared jail_files.py, vibe-budget, the pi guard extensions and the protect lists from this directory.
 #
 #   chevron/jail/install.sh [--force]
 #
 # Copies (never symlinks: the jail mounts a tmpfs over /home, so links into this
 # repo would dangle inside it). An existing file that differs is left alone and
-# reported unless --force is given. Never touches pi's auth, settings or models.
+# reported unless --force is given. A protect list is this machine's own: --force only
+# adds the entries it lacks. Never touches pi's auth, settings or models.
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")" && pwd)
@@ -27,10 +28,32 @@ put() { # src dest mode
   install -m "$3" "$1" "$2"
 }
 
-for f in pi-jail vibe-jail claude-jail agy-jail vibe-budget; do put "$SRC/$f" "$HOME/.local/bin/$f" 755; done
-for f in "$SRC"/extensions/*.ts; do put "$f" "$HOME/.pi/agent/extensions/$(basename "$f")" 644; done
-for f in "$SRC"/protect/*; do put "$f" "$HOME/.config/pi-jail/protect/$(basename "$f")" 644; done
+entries() { sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d' "$1"; }
+putlist() { # src dest
+  if [ -L "$2" ]; then echo "a link, which the jails refuse; replace it with a file: $2"; drift=1; return; fi
+  if [ ! -e "$2" ]; then put "$1" "$2" 644; return; fi
+  local lacks; lacks=$(grep -vxFf <(entries "$2") <(entries "$1") || true)
+  if [ -z "$lacks" ]; then echo "up to date: $2"
+  elif [ $FORCE -eq 0 ] || entries "$2" | grep -qx none; then echo "kept: $2, which does not protect: ${lacks//$'\n'/, }"; drift=1
+  else printf '\n# added by install.sh\n%s\n' "$lacks" >> "$2"; echo "added to $2: ${lacks//$'\n'/, }"; fi
+}
 
-[ $drift -eq 0 ] || echo "install: some files differ; diff them, then rerun with --force to take this repo's copy" >&2
+for f in pi-jail vibe-jail claude-jail agy-jail vibe-budget; do put "$SRC/$f" "$HOME/.local/bin/$f" 755; done
+put "$SRC/jail_files.py" "$HOME/.local/bin/jail_files.py" 644
+for f in "$SRC"/extensions/*.ts; do put "$f" "$HOME/.pi/agent/extensions/$(basename "$f")" 644; done
+LISTS=$HOME/.config/pi-jail/protect
+for f in "$SRC"/protect/*/*; do
+  name=${f#"$SRC/protect/"}
+  # Lists used to be named after the repo's folder alone. This machine's copy can have entries of its own, so start from it.
+  if [ ! -e "$LISTS/$name" ] && [ -f "$LISTS/${name#*/}" ]; then
+    mkdir -p "$LISTS/${name%/*}"; cp "$LISTS/${name#*/}" "$LISTS/$name"; echo "copied: $LISTS/${name#*/} to $LISTS/$name"
+  fi
+  putlist "$f" "$LISTS/$name"
+done
+for f in "$LISTS"/*; do
+  [ ! -f "$f" ] || echo "note: $f is no longer read; the list must be at $LISTS/<owner>/<repo>, in lower case (delete the old one once every jail is up to date)" >&2
+done
+
+[ $drift -eq 0 ] || echo "install: some files differ; diff them, then rerun with --force to take this repo's copy (protect lists only gain entries; one that says none is yours to change)" >&2
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) echo "note: add ~/.local/bin to PATH" ;; esac
 exit $drift

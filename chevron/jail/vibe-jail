@@ -1,7 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """vibe-jail <worktree> <out-dir> <model> [vibe args]: run Mistral Vibe jailed to one linked git worktree.
 
-Same file rules as pi-jail: empty home, only the worktree writable, git directory and protected paths read-only, .env* hidden.
+Same file rules as pi-jail (jail_files.py): an almost empty machine, only the worktree writable, git directory and protected paths
+read-only, .env* hidden, and no start without the repo's protect list.
 Stricter in two ways:
 - No network. The only way out is a unix socket to a proxy that runs outside, in this process.
 - No login inside. The proxy adds it, and passes only model calls for <model>.
@@ -11,14 +12,15 @@ Only <out-dir>/jail is writable from inside, so a run can't swap the log for a l
 No memory cap, time cap or allowance check here: scripts/run-vibe.sh adds them, so start delegated work through that.
 """
 import os, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # jail_files.py is beside this file, outside and inside
+from jail_files import SEAL, Refused, policy, view, worktree, worktree_mounts
+sys.path.pop(0)
 HOME = os.path.expanduser("~")
 VENV = os.path.expanduser("~/.local/share/uv/tools/mistral-vibe")
 PORT = 8765
 UP = "https://api.mistral.ai"
 CHAT, READ = "/v1/chat/completions", ("/v1/models",)
-
-
-class Refused(Exception): pass
 
 
 def inner(cmd):
@@ -96,64 +98,14 @@ def clean(d):
     shutil.rmtree(d)
 
 
-def worktree_mounts(wt, repo):
-    """Read-only and hidden paths in the worktree. An earlier run could have left a symlink there, and bwrap can follow one out of
-    the jail while it sets up a mount (CVE-2026-87766), so every mount point must be free of them."""
-    def at(p):
-        """p itself, if it can be protected at this one name."""
-        try: real = os.path.realpath(p, strict=True)
-        except OSError: real = None
-        if real != p: raise Refused(f"{os.path.relpath(p, wt)} is, or is reached through, a symlink; the jail can't protect it")
-        if not os.path.isdir(p) and os.lstat(p).st_nlink != 1: raise Refused(f"{os.path.relpath(p, wt)} has a second name (a hard link); the jail can't protect it")
-        return p
-    def there(p):
-        try: os.lstat(f"{wt}/{p}"); return True
-        except (FileNotFoundError, NotADirectoryError): return False
-        except OSError as e: raise Refused(f"can't look at the protected path {p} ({e.strerror})") from None
-    a = ["--ro-bind", at(f"{wt}/.git"), f"{wt}/.git"]
-    lst = f"{HOME}/.config/pi-jail/protect/{os.path.basename(repo)}"
-    try: lines = open(lst).readlines()
-    except (OSError, ValueError) as e:
-        if isinstance(e, FileNotFoundError) and not os.path.islink(lst): lines = []
-        else: raise Refused(f"can't read {lst} ({type(e).__name__})") from None
-    prots = [p.rstrip("/") for line in lines if (p := line.split("#")[0].strip())]
-    if bad := [p for p in prots if {"", ".", ".."} & set(p.split("/"))]: raise Refused(f"bad path in {lst}: {bad[0]}")
-    prots = [p for p in prots if there(p)]
-    # Every folder above a protected path becomes a mount too, so the jail can't rename it and put another in its place.
-    above = {"/".join(p.split("/")[:n]) for p in prots for n in range(1, p.count("/") + 1)}
-    for d in sorted(above, key=lambda d: d.count("/")): a += ["--bind", at(f"{wt}/{d}"), f"{wt}/{d}"]
-    for p in prots: a += ["--ro-bind", at(f"{wt}/{p}"), f"{wt}/{p}"]
-    def unreadable(e): raise Refused(f"can't search {e.filename}")
-    for p in prots:  # a file in a protected folder must have no second name either
-        for d, _, files in os.walk(f"{wt}/{p}", onerror=unreadable) if os.path.isdir(f"{wt}/{p}") else ():
-            for f in files:
-                if not os.path.islink(f"{d}/{f}"): at(f"{d}/{f}")
-    hidden = 0
-    for d, dirs, files in os.walk(wt, onerror=unreadable):  # doesn't follow symlinks
-        dirs[:] = [x for x in dirs if x != "node_modules"]
-        for f in files + dirs:
-            if not f.startswith(".env") or f.endswith(".example"): continue
-            if os.path.islink(f"{d}/{f}"):  # inside the worktree, it gives a secret a second name; outside, the jail shows the target by its own name or not at all
-                if os.path.exists(f"{d}/{f}") and os.path.realpath(f"{d}/{f}").startswith(f"{wt}/"): raise Refused(f"{os.path.relpath(f'{d}/{f}', wt)} is a symlink to a file the jail would show")
-            elif f in files:
-                hidden += 1
-                if hidden > 1000: raise Refused("more than 1000 .env files to hide")
-                a += ["--ro-bind", "/dev/null", at(f"{d}/{f}")]
-    return a
-
-
 def main():
     import shutil, signal, subprocess, tempfile
     signal.signal(signal.SIGTERM, lambda *a: sys.exit(143))  # so `timeout` still cleans up; bwrap dies with this process
     if len(sys.argv) < 4: sys.exit(__doc__)
-    wt, out, model = os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2]), sys.argv[3]
+    out, model = os.path.realpath(sys.argv[2]), sys.argv[3]
     home = HOME
-    if os.path.islink(f"{wt}/.git") or not os.path.isfile(f"{wt}/.git"): raise Refused(f"{wt} is not a linked git worktree")
-    git = subprocess.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
-    repo = os.path.dirname(git)
-    if wt in (repo, home, "/") or wt.startswith(home + "/."): raise Refused(f"unsafe worktree {wt}")
-    if f"{os.path.realpath(git)}/".startswith(f"{wt}/"): raise Refused(f"the git directory of {wt} is inside it")
-    if f"{wt}/".startswith(f"{os.path.realpath(git)}/"): raise Refused(f"{wt} is inside the git directory")
+    wt, git, repo = worktree(sys.argv[1])
+    _, listed = policy(git)
     if os.path.islink(f"{out}/jail"): sys.exit(f"{out}/jail is a symlink")
     os.makedirs(f"{out}/jail", exist_ok=True)
     j = tempfile.mkdtemp(prefix="vibe-jail-")
@@ -185,10 +137,8 @@ max_context_length = 1048576
 auto_compact_threshold = 400000
 """)
         proxy(f"{j}/proxy.sock", model, f"{out}/proxy.log")
-        a = ["bwrap", "--die-with-parent", "--unshare-all", "--new-session", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
-        for t in ("/tmp", "/var/tmp", "/run", "/home"): a += ["--tmpfs", t]
-        a += ["--bind", j, "/tmp/jail", "--bind", f"{out}/jail", "/tmp/out", "--ro-bind", os.path.abspath(__file__), "/tmp/vibe_jail.py",
-              "--ro-bind", VENV, VENV, "--ro-bind", git, git, "--bind", wt, wt]
+        a = ["bwrap", "--die-with-parent", "--unshare-all", "--new-session", *view(__file__, "/tmp/vibe_jail.py")]
+        a += ["--bind", j, "/tmp/jail", "--bind", f"{out}/jail", "/tmp/out", "--ro-bind", VENV, VENV, "--ro-bind", git, git, "--bind", wt, wt]
         path = [f"{VENV}/bin", "/usr/local/bin", "/usr/bin", "/bin"]
         node = shutil.which("node")
         if node and os.path.realpath(node).startswith(f"{home}/.nvm/"):
@@ -197,7 +147,7 @@ auto_compact_threshold = 400000
         if os.path.isdir(f"{home}/.cache/ms-playwright"): a += ["--ro-bind", f"{home}/.cache/ms-playwright", f"{home}/.cache/ms-playwright"]
         if os.path.isdir(f"{repo}/.venv"):
             a += ["--ro-bind", f"{repo}/.venv", f"{repo}/.venv"]; path.insert(0, f"{repo}/.venv/bin")
-        a += worktree_mounts(wt, repo)
+        a += [*worktree_mounts(wt, listed), *SEAL]
         env = {"HOME": home, "USER": os.environ.get("USER", "delegate"), "PATH": ":".join(path), "LANG": "C.UTF-8", "TERM": "dumb",
                "GIT_CONFIG_GLOBAL": "/tmp/jail/gitconfig", "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": wt, "VIBE_HOME": "/tmp/jail/vibe",
                "VIBE_AUTH_MECHANISM": "api_key", "MISTRAL_API_KEY": "outside-the-jail", "VIBE_TOKEN_STORE": "memory"}
@@ -214,6 +164,6 @@ auto_compact_threshold = 400000
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--inner"]: inner(sys.argv[2:])
-    if os.path.realpath(sys.prefix) != os.path.realpath(VENV): os.execv(f"{VENV}/bin/python", [f"{VENV}/bin/python", *sys.argv])
+    if os.path.realpath(sys.prefix) != os.path.realpath(VENV): os.execv(f"{VENV}/bin/python", [f"{VENV}/bin/python", "-I", *sys.argv])
     try: sys.exit(main())
     except Refused as e: print(f"vibe-jail: {e}", file=sys.stderr); sys.exit(2)

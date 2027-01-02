@@ -7,6 +7,7 @@ export PI_DELEGATE_RUNS=$tmp/runs.jsonl HOME=$tmp T=$tmp PATH=$tmp/bin:$PATH; un
 mkdir "$tmp/bin"
 stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$tmp/bin/$1"; chmod +x "$tmp/bin/$1"; }
 stub bwrap 'exit 0'
+stub pi-jail '[ "$1" = --policy ]'
 stub systemd-run 'while [ "$1" != timeout ]; do shift; done; exec "$@"'
 # Answers from quota-1.json before the run and quota-2.json after it.
 stub quota-axi 'if [ -e "$T/ran" ]; then cat "$T/quota-2.json"; else cat "$T/quota-1.json"; fi'

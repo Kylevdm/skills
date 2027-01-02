@@ -43,14 +43,14 @@ def jails():
     if not (HOME / ".local/bin/pi-jail").exists():
         return  # this machine doesn't delegate
     pairs = [(source / name, HOME / ".local/bin" / name)
-             for name in ("pi-jail", "vibe-jail", "claude-jail", "agy-jail", "vibe-budget")]
+             for name in ("pi-jail", "vibe-jail", "claude-jail", "agy-jail", "jail_files.py", "vibe-budget")]
     pairs += [(path, HOME / ".pi/agent/extensions" / path.name)
               for path in sorted(source.glob("extensions/*.ts"))]
     for ours, installed in pairs:
         if ours.exists() and not (installed.exists() and installed.read_bytes() == ours.read_bytes()):
             yield f"{installed} is missing or differs from {ours}"
-    for ours in sorted(source.glob("protect/*")):
-        installed = HOME / ".config/pi-jail/protect" / ours.name
+    for ours in sorted(source.glob("protect/*/*")):
+        installed = HOME / ".config/pi-jail/protect" / ours.relative_to(source / "protect")
         missing = entries(ours) - (entries(installed) if installed.exists() else set())
         if missing:
             yield f"{installed} does not protect {', '.join(sorted(missing))}"

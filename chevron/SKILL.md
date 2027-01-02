@@ -109,14 +109,16 @@ git -C <repo> worktree add -b <branch> <worktree-dir>/<name> origin/<default-bra
 For ha-spark the worktree dir is `~/ha-spark-wt/`. For other repos use `~/<repo>-wt/`. pi-jail
 refuses the main checkout, so this step is not optional.
 
-Before the first delegation in a repo, check whether `~/.config/pi-jail/protect/<repo-name>` exists.
-If the repo has code delegates must not touch (hardware control, safety guards, auth, release
-notes), propose a list to the user and add it once they agree: one path per line relative to the
-repo root, trailing `/` for a directory, `#` comments allowed.
+Every repo needs a protect list; without one no jail starts and `run.sh` exits 2. `pi-jail --policy <checkout>` prints
+the list in use, or names the file that is missing: `~/.config/pi-jail/protect/<owner>/<repo>` in lower case, from the GitHub
+address of `origin`, so moved, renamed and fresh checkouts share it. For a new repo, propose a list to the user (hardware
+control, safety guards, auth, release notes) and write it once they agree: one path per line relative to the repo root,
+trailing `/` for a directory, `#` comments allowed. If nothing needs protecting, it says `none`; never write that without asking.
+The list must be a plain file, not a link, and the worktree one that its repo knows (after moving one: `git worktree repair`).
 
 When a ticket must change a protected path, the default is to do that part yourself: delegate the
 rest and tell the delegate the protected file is read-only. Lift a protect entry only when the user
-agrees, for one run: copy the list to `<worktree-dir>/protect-<repo-name>.orig`,
+agrees, for one run: copy the list (`pi-jail --policy` names it) to `<worktree-dir>/protect-<repo>.orig`,
 remove only the entries the ticket needs, run, then restore the list from the copy
 straight away, before reviewing. Treat changes to that path with extra care in review, and tell the
 user in the report that the list was lifted and has been restored.
@@ -208,9 +210,10 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
 
 ## Safety: don't weaken
 
-- The jail ships in [jail/](jail/): `pi-jail`, the two pi guard extensions and the protect lists.
+- The jail ships in [jail/](jail/): the four jails, the `jail_files.py` they share, the two pi guard extensions and some protect lists.
   `jail/install.sh` copies them into place on a new machine (it needs `bwrap` and pi in
-  `~/.pi/agent/bin`). Change them here and reinstall, so every machine runs the same guards. If
+  `~/.pi/agent/bin`). Change them here and reinstall, so every machine runs the same guards (`--force` replaces
+  the programs, but only adds to a machine's protect lists). If
   `pi-jail` is missing, install it before delegating; never fall back to bare `pi`.
 - After changing `pi-jail`, run `jail/test-pi-jail.sh`. It looks around inside the jail, then runs pi there with fake
   logins and a stand-in provider; exit 2 means it couldn't tell. Run it after a pi update too: it fails if pi's requests
@@ -226,7 +229,9 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
   out is a tunnel to four Google hosts (www.googleapis.com among them, which agy needs for an account check before each run). Never run `agy` outside it on delegated work. After changing it, run `jail/test-agy-jail.sh`.
 - pi has no sandbox and no approval prompts. Delegation always goes through `pi-jail`, never bare
   `pi` with tools in a real repo.
-- pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,
+- pi-jail (bubblewrap) needs a linked worktree. It starts from an empty machine and adds `/usr` and a short list of `/etc` files
+  (`ETC` in `jail/jail_files.py`), read-only: no `/var`, `/opt`, `/snap` or `/sys`. If a tool is missing something, add that one file there, not
+  its folder. A run can still read the repo's whole git history, and seats that share a worktree can read each other's files. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,
   `~/.codex`, the main checkout and the host sockets in `/run` (Docker, D-Bus); makes `.env*`
   unreadable and the git dir read-only (no commits); mounts pi itself, its extensions and settings
   read-only, and gives each run a new agent folder; clears the environment.
@@ -237,9 +242,8 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
 - **Limits** in pi-jail: 2 GB of memory, 512 processes, and 45 minutes unless it is interactive (exit 124). Raise one
   for a run with `PI_JAIL_MEMORY=4G`, `PI_JAIL_TASKS` or `PI_JAIL_MINUTES`. They need a systemd user session; without it nothing starts.
 - All four jails refuse (exit 2) a worktree where a protected path or `.env*` file has a second way in: the path is or runs through a symlink, or the file (also one inside a protected folder) has a hard link. So `.env` linked to `.env.example` is refused too. Not hidden: `.env*` files under `node_modules`, and the target of an `.env*` symlink that leads out of the worktree, if the jail shows that file anyway. Look at what put it there before removing it.
-  The check, `worktree_mounts`, is the same code in each jail, since each is installed as a single file: change it in `pi-jail`, copy it to the others, and run
-  all four tests. `jail/test-links.sh`, which the other three tests run, fails if the copies differ.
-- Protected paths in `~/.config/pi-jail/protect/<repo-name>` are enforced twice: read-only mounts
+  The check, like all file rules, is in `jail/jail_files.py`. After changing that file, run all four jail tests and `jail/test-policy.sh`.
+- Protected paths are enforced twice: read-only mounts
   in pi-jail and `~/.pi/agent/extensions/protected-paths.ts`.
 - `~/.pi/agent/extensions/command-gate.ts` blocks git publish/commit, `gh`, curl/wget/ssh, package
   installs and sudo in delegated runs. If a task genuinely needs a new dependency, add it yourself

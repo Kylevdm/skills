@@ -1,8 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """agy-jail <worktree> <out-dir> <model> [agy args]: run Google's Antigravity CLI jailed to one linked git worktree.
 agy-jail --login | --status: sign in for the jail, or check that sign-in.
 
-Same file rules as pi-jail and vibe-jail: empty home, only the worktree writable, git directory and protected paths read-only, .env* hidden.
+Same file rules as pi-jail (jail_files.py): an almost empty machine, only the worktree writable, git directory and protected paths
+read-only, .env* hidden, and no start without the repo's protect list.
 - No network. The only way out is a unix socket to a proxy that runs outside, in this process, and tunnels only to HOSTS.
 - The login IS inside, unlike vibe-jail and claude-jail. Google's terms bar other software from using an Antigravity login, so
   nothing here reads the token or the traffic: agy itself, unmodified, signs in and makes the calls. The jail has its own sign-in
@@ -15,6 +16,10 @@ Same file rules as pi-jail and vibe-jail: empty home, only the worktree writable
 No memory cap, time cap or allowance check here: scripts/run-agy.sh adds them, so start delegated work through that.
 """
 import json, os, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))  # jail_files.py is beside this file, outside and inside
+from jail_files import SEAL, Refused, policy, view, worktree, worktree_mounts
+sys.path.pop(0)
 HOME = os.path.expanduser("~")
 PORT = 8767
 # www.googleapis.com: agy 1.6.7 checks the account there (oauth2/v2/userinfo) before every run and won't start without it.
@@ -24,9 +29,6 @@ LOGIN_HOSTS = HOSTS
 LOGIN = os.path.expanduser("~/.local/share/agy-jail/login")
 WEB = "search_web|read_url.*|open_browser.*|browser.*|execute_url.*|download_url.*"
 HOOK = """echo '{"decision":"deny","reason":"agy-jail: no web access"}'"""
-
-
-class Refused(Exception): pass
 
 
 def inner(cmd, tty):
@@ -121,20 +123,19 @@ def proxy(sock, hosts, log):
 def base(j, gemini, exe, home, new_session=True):
     """The parts a sign-in and a run share: an empty machine with agy, its config folder and the way out."""
     a = ["bwrap", "--die-with-parent", "--unshare-all", *(["--new-session"] if new_session else []),
-         "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
-    for t in ("/tmp", "/var/tmp", "/run", "/home"): a += ["--tmpfs", t]
+         *view(__file__, "/tmp/agy_jail.py")]
     url = f"http://127.0.0.1:{PORT}"
     env = {"HOME": home, "USER": os.environ.get("USER", "delegate"), "PATH": "/tmp/bin:/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8",
            "TERM": "dumb", "SHELL": "/bin/bash", "HTTPS_PROXY": url, "HTTP_PROXY": url, "NO_PROXY": "localhost,127.0.0.1,::1",
            "AGY_CLI_DISABLE_AUTO_UPDATE": "true",
            "GODEBUG": "tlsechgrease=0"}  # no dummy encrypted hello from agy: client_hello can't tell it from a real one, so refuses both
-    return a + ["--ro-bind", f"{j}/proxy.sock", "/tmp/jail/proxy.sock", "--ro-bind", os.path.abspath(__file__), "/tmp/agy_jail.py", "--ro-bind", exe, "/tmp/bin/agy",
+    return a + ["--ro-bind", f"{j}/proxy.sock", "/tmp/jail/proxy.sock", "--ro-bind", exe, "/tmp/bin/agy",
                 "--bind", gemini, f"{home}/.gemini"], env
 
 
 def run(a, env, cwd, cmd, tty=False):
     import subprocess
-    a = [*a, "--clearenv"]
+    a = [*a, *SEAL, "--clearenv"]
     for k, v in env.items(): a += ["--setenv", k, v]
     a += ["--chdir", cwd, "/usr/bin/python3", "-I", "/tmp/agy_jail.py", "--inner-tty" if tty else "--inner", *cmd]
     p = subprocess.Popen(a, stdin=None if tty else subprocess.DEVNULL)
@@ -167,52 +168,6 @@ def clean(d):
     shutil.rmtree(d)
 
 
-def worktree_mounts(wt, repo):
-    """Read-only and hidden paths in the worktree. An earlier run could have left a symlink there, and bwrap can follow one out of
-    the jail while it sets up a mount (CVE-2026-87766), so every mount point must be free of them."""
-    def at(p):
-        """p itself, if it can be protected at this one name."""
-        try: real = os.path.realpath(p, strict=True)
-        except OSError: real = None
-        if real != p: raise Refused(f"{os.path.relpath(p, wt)} is, or is reached through, a symlink; the jail can't protect it")
-        if not os.path.isdir(p) and os.lstat(p).st_nlink != 1: raise Refused(f"{os.path.relpath(p, wt)} has a second name (a hard link); the jail can't protect it")
-        return p
-    def there(p):
-        try: os.lstat(f"{wt}/{p}"); return True
-        except (FileNotFoundError, NotADirectoryError): return False
-        except OSError as e: raise Refused(f"can't look at the protected path {p} ({e.strerror})") from None
-    a = ["--ro-bind", at(f"{wt}/.git"), f"{wt}/.git"]
-    lst = f"{HOME}/.config/pi-jail/protect/{os.path.basename(repo)}"
-    try: lines = open(lst).readlines()
-    except (OSError, ValueError) as e:
-        if isinstance(e, FileNotFoundError) and not os.path.islink(lst): lines = []
-        else: raise Refused(f"can't read {lst} ({type(e).__name__})") from None
-    prots = [p.rstrip("/") for line in lines if (p := line.split("#")[0].strip())]
-    if bad := [p for p in prots if {"", ".", ".."} & set(p.split("/"))]: raise Refused(f"bad path in {lst}: {bad[0]}")
-    prots = [p for p in prots if there(p)]
-    # Every folder above a protected path becomes a mount too, so the jail can't rename it and put another in its place.
-    above = {"/".join(p.split("/")[:n]) for p in prots for n in range(1, p.count("/") + 1)}
-    for d in sorted(above, key=lambda d: d.count("/")): a += ["--bind", at(f"{wt}/{d}"), f"{wt}/{d}"]
-    for p in prots: a += ["--ro-bind", at(f"{wt}/{p}"), f"{wt}/{p}"]
-    def unreadable(e): raise Refused(f"can't search {e.filename}")
-    for p in prots:  # a file in a protected folder must have no second name either
-        for d, _, files in os.walk(f"{wt}/{p}", onerror=unreadable) if os.path.isdir(f"{wt}/{p}") else ():
-            for f in files:
-                if not os.path.islink(f"{d}/{f}"): at(f"{d}/{f}")
-    hidden = 0
-    for d, dirs, files in os.walk(wt, onerror=unreadable):  # doesn't follow symlinks
-        dirs[:] = [x for x in dirs if x != "node_modules"]
-        for f in files + dirs:
-            if not f.startswith(".env") or f.endswith(".example"): continue
-            if os.path.islink(f"{d}/{f}"):  # inside the worktree, it gives a secret a second name; outside, the jail shows the target by its own name or not at all
-                if os.path.exists(f"{d}/{f}") and os.path.realpath(f"{d}/{f}").startswith(f"{wt}/"): raise Refused(f"{os.path.relpath(f'{d}/{f}', wt)} is a symlink to a file the jail would show")
-            elif f in files:
-                hidden += 1
-                if hidden > 1000: raise Refused("more than 1000 .env files to hide")
-                a += ["--ro-bind", "/dev/null", at(f"{d}/{f}")]
-    return a
-
-
 def main():
     import shutil, signal, subprocess, tempfile
     signal.signal(signal.SIGTERM, lambda *a: sys.exit(143))  # so `timeout` still cleans up; bwrap dies with this process
@@ -222,14 +177,10 @@ def main():
     if not exe: sys.exit("agy not found")
     exe = os.path.realpath(exe)
     if not signin:
-        wt, out, model = os.path.realpath(sys.argv[1]), os.path.realpath(sys.argv[2]), sys.argv[3]
+        out, model = os.path.realpath(sys.argv[2]), sys.argv[3]
         extra = sys.argv[4:]; shell = extra[:1] == ["--shell"]
-        if os.path.islink(f"{wt}/.git") or not os.path.isfile(f"{wt}/.git"): raise Refused(f"{wt} is not a linked git worktree")
-        git = subprocess.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
-        repo = os.path.dirname(git)
-        if wt in (repo, home, "/") or wt.startswith(home + "/."): raise Refused(f"unsafe worktree {wt}")
-        if f"{os.path.realpath(git)}/".startswith(f"{wt}/"): raise Refused(f"the git directory of {wt} is inside it")
-        if f"{wt}/".startswith(f"{os.path.realpath(git)}/"): raise Refused(f"{wt} is inside the git directory")
+        wt, git, repo = worktree(sys.argv[1])
+        _, listed = policy(git)
         if not shell and not tokens(): sys.exit("not signed in for the jail; the user must run: agy-jail --login")
         if os.path.islink(f"{out}/jail"): sys.exit(f"{out}/jail is a symlink")
         os.makedirs(f"{out}/jail", exist_ok=True)
@@ -259,7 +210,7 @@ def main():
         if os.path.isdir(f"{home}/.cache/ms-playwright"): a += ["--ro-bind", f"{home}/.cache/ms-playwright", f"{home}/.cache/ms-playwright"]
         if os.path.isdir(f"{repo}/.venv"):
             a += ["--ro-bind", f"{repo}/.venv", f"{repo}/.venv"]; path.insert(0, f"{repo}/.venv/bin")
-        a += worktree_mounts(wt, repo)
+        a += worktree_mounts(wt, listed)
         env |= {"PATH": ":".join(path), "GIT_CONFIG_GLOBAL": "/tmp/jail/gitconfig", "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": wt}
         return run(a, env, wt, extra[1:] if shell else ["/tmp/bin/agy", "--no-server", "--model", model, "--dangerously-skip-permissions",
                                                        "--disable-slash-commands", "--log-file", "/tmp/out/agy.log", *extra])
