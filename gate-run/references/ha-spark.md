@@ -3,6 +3,15 @@
 `$MAIN` is the main checkout and `$WT` the worktree under test. Their paths differ per machine;
 the machine notes in private agent memory have them.
 
+To run all five gates in one go (about 7 minutes; start it in the background, since a foreground
+command stops at 10):
+
+```bash
+<gate-run skill dir>/scripts/ha-spark-gates.sh "$WT" "$MAIN" "<worktrees dir>"
+```
+
+It needs the HA venv, which `ha-venv.sh` below builds. Single gates:
+
 ```bash
 cd "$WT" && PYTHONPATH="$WT" "$MAIN/.venv/bin/ruff" check .
 cd "$WT" && PYTHONPATH="$WT" "$MAIN/.venv/bin/mypy" ha_spark

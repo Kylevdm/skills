@@ -9,6 +9,9 @@ The gates decide, by **exit code**. A summary line, a tail, or "passed in CI" do
 
 ## Orchestrator
 
+When the change also gets an independent review, get the review first: run only the focused tests
+before it, fix what it finds, then run the full gates once on the final commit.
+
 Start a Haiku subagent (Agent tool, model `haiku`) with this brief, filled in:
 
 > Run these gates on `<absolute worktree path>`, one at a time, each in the **foreground** with a
