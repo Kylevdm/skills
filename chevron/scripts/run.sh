@@ -10,9 +10,9 @@
 # Exits non-zero when pi fails or the run ends on a provider error (pi itself
 # exits 0 on a 429 usage-limit error). A connect timeout or a usage-limit error
 # on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry;
-# skipped when pi doesn't list that account on this machine);
+# skipped when pi-jail doesn't take that account, as now with openai-plus2);
 # a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
-# has room (<log>-go), else exits naming both limits.
+# has room (<log>-go, or <log>-retry-go after that retry), else exits naming both limits.
 # vibe/<model> goes to run-vibe.sh instead: Mistral Vibe in vibe-jail, with its
 # own limits and log names.
 # claude/<model> goes to run-claude.sh: Claude Code in claude-jail, likewise.
@@ -25,6 +25,8 @@ set -euo pipefail
 WT=$(realpath -e "$1"); MODEL=$2; BRIEF=$3
 LOG=$(dirname "$WT")/${4:-$(basename "$WT")}
 [ -s "$BRIEF" ] || { echo "run.sh: brief $BRIEF is empty or missing" >&2; exit 2; }
+# A brief can sit in the worktree, where an earlier run could have put a link to something outside the jail.
+[ -f "$BRIEF" ] && [ ! -L "$BRIEF" ] || { echo "run.sh: brief $BRIEF is a link, or not a plain file" >&2; exit 2; }
 case "$MODEL" in
   vibe/*) exec "$(dirname "$0")/run-vibe.sh" "$WT" "${MODEL#vibe/}" "$BRIEF" "${LOG##*/}" ;;
   claude/*) exec "$(dirname "$0")/run-claude.sh" "$WT" "${MODEL#claude/}" "$BRIEF" "${LOG##*/}" ;;
@@ -45,6 +47,8 @@ case "$MODEL" in
       exit 2
     fi ;;
 esac
+# The jail has the last word on providers and models; ask it before a log is written.
+pi-jail --check "$MODEL" || exit 2
 # bwrap can't create a user namespace inside Claude Code's own (bubblewrap)
 # sandbox. Fail here, before a log or an empty benchmark record is written.
 if ! bwrap --ro-bind / / true 2>/dev/null; then
@@ -52,12 +56,13 @@ if ! bwrap --ro-bind / / true 2>/dev/null; then
   exit 4
 fi
 
+text=$(cat "$BRIEF")  # read once: this run may change the file, and a retry must not read it again
 date +%s > "$LOG.start"
 # pi-jail's /tmp is private, so the brief travels as an argument. </dev/null
 # because pi -p otherwise waits on stdin forever. Streaming message_update
 # events are ~99% of the output and nothing reads them, so they are dropped.
 status=0
-pi-jail "$WT" -p --mode json --no-session -na --model "$MODEL" "$(cat "$BRIEF")" \
+pi-jail "$WT" -p --mode json --no-session -na --model "$MODEL" "$text" \
   </dev/null 2>"$LOG.pi.err" \
   | jq -c --unbuffered 'select(.type != "message_update")' >"$LOG.pi.jsonl" \
   || status=$?
@@ -80,25 +85,26 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   # worktree may hold its partial first attempt. If that account is limited too,
   # move to opencode-go/glm-5.3 while the Go window has room. Record each failed
   # run as outcome=rerun cause=provider.
-  limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
+  # Only the last answer's own error counts: a brief or a file the run read can mention these words too.
+  error=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "assistant")
+    | .message.errorMessage // ""] | last // ""' "$LOG.pi.jsonl")
+  limited=; grep -qi 'usage limit' <<<"$error" && limited=1
   # Both Plus accounts are in use (user, 2026-12-18): a limited run retries once on the other.
   case "$MODEL" in openai/*) other="openai-plus2/${MODEL#openai/}" ;; openai-plus2/*) other="openai/${MODEL#openai-plus2/}" ;; *) other= ;; esac
-  # Skip an account (or model) that pi doesn't list: it isn't set up on this machine.
-  # If the list can't be read, try the retry anyway.
-  if [ -n "$other" ] && models=$(pi --list-models 2>/dev/null) && [ -n "$models" ] \
-      && ! awk -v p="${other%%/*}" -v m="${other#*/}" '$1 == p && $2 == m { f = 1 } END { exit !f }' <<<"$models"; then
-    echo "run.sh: $other isn't set up on this machine; not retrying on it" >&2
+  # Skip an account (or model) that the jail doesn't take.
+  if [ -n "$other" ] && ! pi-jail --check "$other"; then
+    echo "run.sh: not retrying on $other" >&2
     other=
   fi
   retry_brief=$BRIEF
   if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
     retry_brief="$LOG.retry-brief.md"
-    { cat "$BRIEF"; printf '\n\n## Previous attempt\n\n%s\n' \
+    { printf '%s' "$text"; printf '\n\n## Previous attempt\n\n%s\n' \
       "A previous run on this brief ended on a provider error (network timeout or usage limit). The worktree may hold its partial changes: check git status and git diff, keep what is sound, and finish the task."
     } >"$retry_brief"
   fi
   if [ -n "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ] \
-      && { [ -n "$limited" ] || grep -q UND_ERR_CONNECT_TIMEOUT "$LOG.pi.jsonl"; }; then
+      && { [ -n "$limited" ] || grep -q UND_ERR_CONNECT_TIMEOUT <<<"$error"; }; then
     echo "run.sh: ${limited:+usage limit}${limited:-connect timeout}; retrying once on $other (log ${LOG##*/}-retry)" >&2
     PI_DELEGATE_RETRIED=plus exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
   fi
@@ -112,7 +118,7 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     window=$("$(dirname "$0")/bench.sh" --window 2>/dev/null || true)
     five=$(sed -n 's/^last 5 h *\([0-9.]*\)%.*/\1/p' <<<"$window")
     month=$(sed -n 's/^this month *\([0-9.]*\)%.*/\1/p' <<<"$window")
-    pace=$(sed -n 's/.*pace budget to now \([0-9.]*\)%.*/\1/p' <<<"$window")
+    pace=$(sed -n 's/^this month.*pace budget to now \([0-9.]*\)%.*/\1/p' <<<"$window")
     if [ -n "$five" ] && [ -n "$month" ] && [ -n "$pace" ] \
         && awk -v f="$five" -v m="$month" -v p="$pace" 'BEGIN { exit !(f < 15 && m < p) }'; then
       echo "run.sh: every usable Plus account at its usage limit; moving to opencode-go/glm-5.3 (log ${LOG##*/}-go)" >&2
