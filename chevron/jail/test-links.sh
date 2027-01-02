@@ -3,12 +3,12 @@
 #
 #   test-links.sh <vibe-jail, claude-jail or agy-jail script>      test-{vibe,claude,agy}-jail.sh run it too
 #
-# A throwaway home and repo. Exit 0 pass, 1 fail, 2 can't tell. test-pi-jail.sh has the same checks for pi-jail.
+# A throwaway home and repo. Exit 0 pass, 1 fail, 2 can't tell. test-pi-jail.sh has most of these for pi-jail, which has the same worktree_mounts.
 set -euo pipefail
 
 JAIL=$(realpath -e "$1"); HERE=$(realpath "$(dirname "$0")"); VENV=.local/share/uv/tools/mistral-vibe
 [ "$(id -u)" != 0 ] || { echo "can't tell: root can read everything" >&2; exit 2; }
-T=$(mktemp -d); trap 'chmod -R u+rwX "$T"; rm -rf "$T"' EXIT
+T=$(mktemp -d); trap 'find "$T" -type d -exec chmod u+rwx {} \;; rm -rf "$T"' EXIT
 LISTS=$T/home/.config/pi-jail/protect; LIST=$LISTS/repo; R=$T/repo; W=$T/wt; bad=0
 mkdir -p "$LISTS" "$T/home/$(dirname $VENV)"
 [ ! -d "$HOME/$VENV" ] || ln -s "$HOME/$VENV" "$T/home/$VENV"
@@ -31,8 +31,8 @@ no() { # what, words in the reason
 }
 
 got=$(jail 'cat .env sub/.env.local .env.example 2>/dev/null; (echo x > guard/deep/file) 2>/dev/null && echo wrote; (echo x > guarddir/new) 2>/dev/null && echo wrote
-  mv guard moved 2>/dev/null && echo moved; (echo x > .git) 2>/dev/null && echo wrote; echo x > file && echo done')
-[ "$got" = $'0 ok\ndone' ] || { echo "can't tell: a clean worktree gives: ${got:0:500}" >&2; exit 2; }
+  mv guard moved 2>/dev/null && echo moved; (echo x > .git) 2>/dev/null && echo wrote; echo x > file && cat guard/deep/file guarddir/file && echo done')
+[ "$got" = $'0 ok\nguard\nguard\ndone' ] || { echo "can't tell: a clean worktree gives: ${got:0:500}" >&2; exit 2; }
 
 fn() { sed -n '/^def worktree_mounts(/,/^def main(/p' "$1"; }
 [ -n "$(fn "$JAIL")" ] && [ "$(fn "$JAIL")" = "$(fn "$HERE/pi-jail")" ] || say "worktree_mounts differs from pi-jail's"
@@ -42,6 +42,7 @@ mv "$W/guard/deep/file" "$W/was"; ln -s ../../was "$W/guard/deep/file"; no "a sy
 ln -sf nowhere "$W/guard/deep/file"; no "a protected symlink to nowhere" symlink; mv -f "$W/was" "$W/guard/deep/file"
 mv "$W/.git" "$W/.git2"; ln -s .git2 "$W/.git"; no "a symlinked .git" "not a linked git worktree"; rm "$W/.git"; mv "$W/.git2" "$W/.git"
 for f in .git guard/deep/file guarddir/file .env sub/.env.local; do ln "$W/$f" "$W/second"; no "$f with a second name" "hard link"; rm "$W/second"; done
+mkfifo "$W/.env.pipe"; ln "$W/.env.pipe" "$W/second"; no "an .env pipe with a second name" "hard link"; rm "$W/.env.pipe" "$W/second"
 ln -s ../file "$W/sub/.env.link"; no "an .env symlink to a file in the worktree" symlink; rm "$W/sub/.env.link"
 ln -s /etc/hostname "$W/.env.out"; got=$(jail 'echo went in'); [ "$got" = "0 went in" ] || say "an .env symlink out of the worktree stopped the run: ${got:0:300}"; rm "$W/.env.out"
 chmod 0 "$W/guard"; no "a protected path that can't be seen" "can't look"; chmod 755 "$W/guard"
@@ -54,6 +55,13 @@ echo ../repo/file > "$LIST"; no "a protected path outside the worktree" "bad pat
 ln -s loop "$W/loop"; echo loop > "$LIST"; no "a symlink to itself" symlink; rm "$W/loop"
 mv "$LIST.away" "$LIST"
 
-mkdir "$W/many"; (cd "$W/many" && touch .env.{1..999}); no "1001 .env files" "more than 1000"; rm -r "$W/many"
+mkdir "$W/many"; (cd "$W/many" && touch .env.{1..998}); got=$(jail 'echo went in'); [ "$got" = "0 went in" ] || say "1000 .env files stopped the run: ${got:0:300}"
+touch "$W/many/.env.last"; no "1001 .env files" "more than 1000"; rm -r "$W/many"
+git -C "$R" worktree add -q --detach "$R/.git/objects/in"; keep=$W; W=$R/.git/objects/in; no "a worktree in the git directory" "inside the git directory"; W=$keep
+# What a run leaves in its temporary folder goes with it, also from a folder that can't be opened.
+mkdir "$T/tmp"; export TMPDIR=$T/tmp
+got=$(jail 'for d in /tmp/jail "$HOME/.gemini"; do mkdir -p "$d/shut/in" 2>/dev/null && echo x > "$d/shut/in/file" && chmod 0 "$d/shut/in" "$d/shut" && chmod 0 "$d" && echo made; done; true')
+case $got in "0 made"*) ;; *) say "the clean-up check did not run: ${got:0:300}" ;; esac
+[ -z "$(ls -A "$T/tmp")" ] || say "a run's temporary folder is left behind"
 [ "$bad" = 0 ] || exit 1
 echo "ok: symlinks, hard links and protect lists are as they should be"

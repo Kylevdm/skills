@@ -305,7 +305,7 @@ def worktree_mounts(wt, repo):
         try: real = os.path.realpath(p, strict=True)
         except OSError: real = None
         if real != p: raise Refused(f"{os.path.relpath(p, wt)} is, or is reached through, a symlink; the jail can't protect it")
-        if os.path.isfile(p) and os.lstat(p).st_nlink != 1: raise Refused(f"{os.path.relpath(p, wt)} has a second name (a hard link); the jail can't protect it")
+        if not os.path.isdir(p) and os.lstat(p).st_nlink != 1: raise Refused(f"{os.path.relpath(p, wt)} has a second name (a hard link); the jail can't protect it")
         return p
     def there(p):
         try: os.lstat(f"{wt}/{p}"); return True
@@ -313,7 +313,7 @@ def worktree_mounts(wt, repo):
         except OSError as e: raise Refused(f"can't look at the protected path {p} ({e.strerror})") from None
     a = ["--ro-bind", at(f"{wt}/.git"), f"{wt}/.git"]
     lst = f"{HOME}/.config/pi-jail/protect/{os.path.basename(repo)}"
-    try: lines = open(lst).read().splitlines()
+    try: lines = open(lst).readlines()
     except (OSError, ValueError) as e:
         if isinstance(e, FileNotFoundError) and not os.path.islink(lst): lines = []
         else: raise Refused(f"can't read {lst} ({type(e).__name__})") from None
@@ -334,7 +334,7 @@ def worktree_mounts(wt, repo):
         dirs[:] = [x for x in dirs if x != "node_modules"]
         for f in files + dirs:
             if not f.startswith(".env") or f.endswith(".example"): continue
-            if os.path.islink(f"{d}/{f}"):  # out of the worktree it leads nowhere in the jail; inside, it gives a secret a second name
+            if os.path.islink(f"{d}/{f}"):  # inside the worktree, it gives a secret a second name; outside, the jail shows the target by its own name or not at all
                 if os.path.exists(f"{d}/{f}") and os.path.realpath(f"{d}/{f}").startswith(f"{wt}/"): raise Refused(f"{os.path.relpath(f'{d}/{f}', wt)} is a symlink to a file the jail would show")
             elif f in files:
                 hidden += 1
@@ -355,6 +355,7 @@ def main():
     repo = os.path.dirname(git)
     if wt in (repo, HOME, "/") or wt.startswith(HOME + "/."): raise Refused(f"unsafe worktree {wt}")
     if f"{os.path.realpath(git)}/".startswith(f"{wt}/"): raise Refused(f"the git directory of {wt} is inside it")
+    if f"{wt}/".startswith(f"{os.path.realpath(git)}/"): raise Refused(f"{wt} is inside the git directory")
     shell = args[1:] if args[:1] == ["--shell"] else None
     name, args = take_model([] if shell else args)
     provider, model, level, api = route(name)

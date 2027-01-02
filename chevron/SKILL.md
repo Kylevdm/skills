@@ -236,7 +236,7 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
   content, are in `~/.cache/pi-jail/proxy.log`: look there when a run ends on a `pi-jail:` error.
 - **Limits** in pi-jail: 2 GB of memory, 512 processes, and 45 minutes unless it is interactive (exit 124). Raise one
   for a run with `PI_JAIL_MEMORY=4G`, `PI_JAIL_TASKS` or `PI_JAIL_MINUTES`. They need a systemd user session; without it nothing starts.
-- All four jails refuse (exit 2) a worktree where a protected path or `.env*` file has a second way in: a symlink or a hard link, also to a file inside a protected folder. `.env*` files under `node_modules` are not hidden. Look at what put it there before removing it.
+- All four jails refuse (exit 2) a worktree where a protected path or `.env*` file has a second way in: the path is or runs through a symlink, or the file (also one inside a protected folder) has a hard link. So `.env` linked to `.env.example` is refused too. Not hidden: `.env*` files under `node_modules`, and the target of an `.env*` symlink that leads out of the worktree, if the jail shows that file anyway. Look at what put it there before removing it.
   The check, `worktree_mounts`, is the same code in each jail, since each is installed as a single file: change it in `pi-jail`, copy it to the others, and run
   all four tests. `jail/test-links.sh`, which the other three tests run, fails if the copies differ.
 - Protected paths in `~/.config/pi-jail/protect/<repo-name>` are enforced twice: read-only mounts
