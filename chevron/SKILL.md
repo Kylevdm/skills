@@ -36,7 +36,7 @@ conversation's context, or when it is security-critical.
 |---|---|
 | Small and medium features and fixes, low or medium risk (default) | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | The step up from DeepSeek: it fell short, or the ticket is awkward but not large | `opencode-go/glm-5.3` (Go, $200 promotion) |
-| Large tickets in a batch; second-opinion reviews | `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (ChatGPT Plus quota, two accounts) |
+| Large tickets in a batch; second-opinion reviews | `openai/gpt-6.2-sol` (ChatGPT Plus quota) |
 | Mechanical edits, writing tests, lint/type fix-ups | `opencode-go/deepseek-v4.1-flash` (Go, $100) |
 | Single large (L), complex or design-heavy tickets, not high risk | `claude/claude-sonnet-5-6` until its five-ticket trial is done (see references/roster.md); gpt-6.2-sol is the fallback, and takes them all afterwards unless the user decides otherwise |
 | High-risk or protect-listed tickets | gpt-6.2-sol, with an astra review |
@@ -58,9 +58,9 @@ Hard rules (the reasons and dates are in [references/roster.md](references/roste
   `openai/gpt-6.3-astra` reviews gpt-6.2-sol's work; gpt-6.2-sol reviews astra's and the Go models'.
   `opencode-go/deepseek-v4.1-flash` is the cheap extra reviewer. Follow-up fixes from review go to
   sol or astra in a brief, unless the brief costs about as much as the fix or the code is protect-listed.
-- **Two Plus accounts**, `openai` and `openai-plus2`, with the same models and the same Never rules.
-  Alternate between runs, put parallel runs on different accounts, and keep at least half of plus2's
-  window free. If `quota-axi` shows one account, say plus2's quota is unknown.
+- **Two Plus accounts**, `openai` and `openai-plus2`, but `pi-jail` takes only `openai` for now: plus2's login
+  hasn't been tested with its proxy (from the user, 2027-01-02). Once it is, alternate between runs, put parallel
+  runs on different accounts, and keep at least half of plus2's window free.
 - **Pace before you launch.** Go and Vibe runs: `scripts/bench.sh --window`, pace by the month, never by
   the run records. Plus batches: read both weekly windows first. The rules are in
   [references/allowances.md](references/allowances.md); Vibe's are in roster.md, "Mistral Vibe".
@@ -144,12 +144,12 @@ Re-summarise any log with `scripts/summarize.sh <log> [start-epoch]`.
 
 **A run that dies on a provider error still exits 0 from pi.** `run.sh` checks for this and exits 3.
 The summary's `ERROR:` line says why. On `429 GoUsageLimitError` the OpenCode Go window is spent:
-don't retry. Move the run to `openai/gpt-6.2-sol` or `openai-plus2/gpt-6.2-sol` (Plus quota) if it suits the task, or tell the user
+don't retry. Move the run to `openai/gpt-6.2-sol` (Plus quota) if it suits the task, or tell the user
 when the window resets and ask.
 
 A Plus run that dies on a connect timeout (`UND_ERR_CONNECT_TIMEOUT`) or a usage-limit error is
 retried once by `run.sh` on the other Plus account, logged as `<log>-retry`, with a "Previous attempt"
-note added to the brief. `run.sh` skips an account that `pi --list-models` doesn't show. When no Plus account
+note added to the brief. `run.sh` skips an account that `pi-jail --check` refuses, which for now is always `openai-plus2`. When no Plus account
 is left after a usage limit (not a timeout), it moves the run to
 `opencode-go/glm-5.3` (`<log>-retry-go`) while the Go window has room (last 5 hours under 15%, month
 within its pace budget); otherwise it exits 3 naming both limits. Record every failed run as
@@ -212,10 +212,10 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
   `jail/install.sh` copies them into place on a new machine (it needs `bwrap` and pi in
   `~/.pi/agent/bin`). Change them here and reinstall, so every machine runs the same guards. If
   `pi-jail` is missing, install it before delegating; never fall back to bare `pi`.
-- After changing `pi-jail`, run `jail/test-pi-jail.sh`. It starts the jail without pi and fails if a
-  host socket in `/run` is visible; exit 2 means it couldn't tell.
-- `vibe-jail` has `pi-jail`'s file rules and protect lists, and is stricter: no network, and the login
-  stays outside behind a proxy that passes only the chosen model's calls. pi's command gate doesn't
+- After changing `pi-jail`, run `jail/test-pi-jail.sh`. It looks around inside the jail, then runs pi there with fake
+  logins and a stand-in provider; exit 2 means it couldn't tell. Run it after a pi update too: it fails if pi's requests
+  no longer fit the proxy.
+- `vibe-jail` has `pi-jail`'s file rules, protect lists, closed network and proxy. pi's command gate doesn't
   run there; having no network, no credentials and a read-only git directory does that job. After
   changing it, run `jail/test-vibe-jail.sh`. Never run `vibe` outside it on delegated work.
 - `claude-jail` does the same for Claude Code, for the Sonnet trial and benchmark contestants. Never run `claude` outside it
@@ -228,8 +228,15 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
   `pi` with tools in a real repo.
 - pi-jail (bubblewrap) needs a linked worktree. It hides `~/.ssh`, `~/.config/gh`, `~/.claude`,
   `~/.codex`, the main checkout and the host sockets in `/run` (Docker, D-Bus); makes `.env*`
-  unreadable and the git dir read-only (no commits); mounts pi's own extensions and settings
-  read-only; clears the environment; leaves the network on for the model providers.
+  unreadable and the git dir read-only (no commits); mounts pi itself, its extensions and settings
+  read-only, and gives each run a new agent folder; clears the environment.
+- **No network and no login in pi-jail.** A proxy outside adds the login and passes only calls for the one model
+  chosen at the start, so `/model` can't switch and local models don't work there. pi, run outside by the proxy, renews
+  the ChatGPT login. `pi-jail --check <provider/model>` says whether a model is taken. Calls and refusals, without
+  content, are in `~/.cache/pi-jail/proxy.log`: look there when a run ends on a `pi-jail:` error.
+- **Limits** in pi-jail: 2 GB of memory, 512 processes, and 45 minutes unless it is interactive (exit 124). Raise one
+  for a run with `PI_JAIL_MEMORY=4G`, `PI_JAIL_TASKS` or `PI_JAIL_MINUTES`. They need a systemd user session; without it nothing starts.
+- pi-jail refuses a worktree where a protected path or `.env*` file is reached through a symlink. Look at what put it there before removing it.
 - Protected paths in `~/.config/pi-jail/protect/<repo-name>` are enforced twice: read-only mounts
   in pi-jail and `~/.pi/agent/extensions/protected-paths.ts`.
 - `~/.pi/agent/extensions/command-gate.ts` blocks git publish/commit, `gh`, curl/wget/ssh, package

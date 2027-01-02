@@ -38,6 +38,8 @@ Kimi, whose code was also the hardest to maintain, and small general work from G
   in go-limits.tsv and give its roster row to `opencode-go/glm-5.3-flash` ($60). The luna
   model is also on ChatGPT Plus, so use it only as `openai/gpt-6-luna`.
   `scripts/run.sh` refuses all of these; `PI_DELEGATE_ALLOW_LOW_LIMIT=1` overrides when the user asked.
+- **For now `pi-jail` takes only `openai`** (from the user, 2027-01-02): plus2's login hasn't been tested with the jail's
+  proxy. The plus2 rules below apply again once it has.
 - **Two ChatGPT Plus accounts** (from the user, 2026-12-04): `openai` and `openai-plus2` are
   separate Plus subscriptions with separate quotas and the same models, so every `openai/<model>`
   on this page also runs as `openai-plus2/<model>`, and the Never rules apply to both. Spread the

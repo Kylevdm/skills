@@ -54,9 +54,8 @@ Check the Go window by chevron's launch rule: `bench.sh --window` plus an estima
 (its `spec-review` median allowance, or 5% without data) stays within the month's pace budget and the hard caps. A Go seat that doesn't
 fit moves to `openai/gpt-6.2-sol` when sol isn't seated already, and otherwise waits.
 If the DeepSeek seat is the one that doesn't fit, run it as `vibe/deepseek-v4-1-flash-1017` first.
-There are two ChatGPT Plus accounts, `openai` and `openai-plus2` (see chevron "Roster"): when
-two Plus models sit, run them on different accounts, and a Plus seat that hits a rate limit moves
-to the other account.
+`pi-jail` takes only one of the two ChatGPT Plus accounts for now, `openai` (see chevron "Hard rules"), so
+Plus seats share it. A Plus seat that hits a rate limit moves to Go while its window has room.
 
 **Trial seat: `vibe/mistral-large-4-0`** (from the user, 2026-12-25). Add it as an extra seat, beside the
 three and never in place of one, with the same brief and output file. It runs in `vibe-jail`, so
