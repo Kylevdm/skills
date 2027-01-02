@@ -7,6 +7,10 @@ for p in $HIDE /boot /opt /srv /mnt /media /snap /sys /root /var/lib /var/log /v
 done
 odd=$(ls -A / | grep -vxE 'bin|sbin|lib|lib32|lib64|libx32|usr|etc|dev|proc|tmp|var|run|home' | grep -vxF "$(cut -d/ -f2 <<<"$HOME")")
 [ -z "$odd" ] || say "the root also has: $odd"
+# Everything in /etc must be expected: jail_files.py's ETC, written out again here so that a mistake there shows.
+odd=$(cd /etc && { ls -A | grep -vxE 'passwd|group|nsswitch\.conf|hosts|services|protocols|ld\.so\.(cache|conf|conf\.d)|alternatives|ssl|ca-certificates|fonts|localtime|timezone|mime\.types|os-release|python3[0-9.]*'
+  ls -A ssl | grep -vxE 'certs|openssl\.cnf' | sed 's|^|ssl/|'; })
+[ -z "$odd" ] || say "/etc also has: $odd"
 for d in / /etc /usr /usr/local/bin /var; do (echo x > "$d/probe") 2>/dev/null && say "$d is writable"; done
 echo x > mine && [ "$(cat mine)" = x ] || say "the worktree is not writable"
 rm -f mine

@@ -114,6 +114,7 @@ the list in use, or names the file that is missing: `~/.config/pi-jail/protect/<
 address of `origin`, so moved, renamed and fresh checkouts share it. For a new repo, propose a list to the user (hardware
 control, safety guards, auth, release notes) and write it once they agree: one path per line relative to the repo root,
 trailing `/` for a directory, `#` comments allowed. If nothing needs protecting, it says `none`; never write that without asking.
+The list must be a plain file, not a link, and the worktree one that its repo knows (after moving one: `git worktree repair`).
 
 When a ticket must change a protected path, the default is to do that part yourself: delegate the
 rest and tell the delegate the protected file is read-only. Lift a protect entry only when the user
@@ -211,7 +212,8 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
 
 - The jail ships in [jail/](jail/): the four jails, the `jail_files.py` they share, the two pi guard extensions and some protect lists.
   `jail/install.sh` copies them into place on a new machine (it needs `bwrap` and pi in
-  `~/.pi/agent/bin`). Change them here and reinstall, so every machine runs the same guards. If
+  `~/.pi/agent/bin`). Change them here and reinstall, so every machine runs the same guards (`--force` replaces
+  the programs, but only adds to a machine's protect lists). If
   `pi-jail` is missing, install it before delegating; never fall back to bare `pi`.
 - After changing `pi-jail`, run `jail/test-pi-jail.sh`. It looks around inside the jail, then runs pi there with fake
   logins and a stand-in provider; exit 2 means it couldn't tell. Run it after a pi update too: it fails if pi's requests

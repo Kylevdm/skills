@@ -63,15 +63,28 @@ mv "$LIST" "$LIST.away"
 no "a repo without a protect list" "no protect list"
 : > "$LIST"; no "an empty protect list" "is empty"
 echo none > "$LIST"; got=$(jail 'echo went in'); [ "$got" = "0 went in" ] || say "a list that says none stopped the run: ${got:0:300}"; rm "$LIST"
-ln -s nowhere "$LIST"; no "a protect list that leads nowhere" "can't read"; rm "$LIST"
+ln -s nowhere "$LIST"; no "a protect list that leads nowhere" symlink; rm "$LIST"
+echo none > "$W/list"; ln -s "$W/list" "$LIST"; no "a protect list that is a link into the worktree" symlink; rm "$LIST"
+ln "$W/list" "$LIST"; no "a protect list with a second name" "hard link"; rm "$LIST" "$W/list"
 chmod 0 "$LISTS"; no "a protect list that can't be read" "can't read"; chmod 755 "$LISTS"
 echo ../repo/file > "$LIST"; no "a protected path outside the worktree" "bad path"
 ln -s loop "$W/loop"; echo loop > "$LIST"; no "a symlink to itself" symlink; rm "$W/loop"
 mv "$LIST.away" "$LIST"
 
+# Another repo, whose list says none.
+O=$T/other; git clone -q "$R" "$O"; git -C "$O" config remote.origin.url https://github.com/owner/free; echo none > "$LISTS/owner/free"; git -C "$O" worktree add -q "$T/owt"
+export GIT_DIR=$O/.git; got=$(jail '(echo x > guard/deep/file) 2>/dev/null && echo wrote; echo went in'); unset GIT_DIR
+[ "$got" = "0 went in" ] || say "GIT_DIR changes what is protected: ${got:0:300}"
+cp "$W/.git" "$T/keep"; cp "$T/owt/.git" "$W/.git"; no "a .git file copied from another repo's worktree" "not a worktree that"; cp "$T/keep" "$W/.git"
+# PYTHONPATH must not decide what runs outside the jail.
+mkdir "$T/mods"; for m in glob json re shutil signal stat subprocess tempfile; do echo "open('$T/planted', 'a')" > "$T/mods/$m.py"; done
+export PYTHONPATH=$T/mods; got=$(jail 'echo went in'); unset PYTHONPATH
+[ "$got" = "0 went in" ] && [ ! -e "$T/planted" ] || say "the jail loads modules from PYTHONPATH: ${got:0:300}"
+
 mkdir "$W/many"; (cd "$W/many" && touch .env.{1..998}); got=$(jail 'echo went in'); [ "$got" = "0 went in" ] || say "1000 .env files stopped the run: ${got:0:300}"
 touch "$W/many/.env.last"; no "1001 .env files" "more than 1000"; rm -r "$W/many"
-git -C "$R" worktree add -q --detach "$R/.git/objects/in"; keep=$W; W=$R/.git/objects/in; no "a worktree in the git directory" "inside the git directory"; W=$keep
+git -C "$R" worktree add -q --detach "$R/.git/objects/in"; keep=$W; W=$R/.git/objects/in; no "a worktree in the git directory" "inside the git directory"
+W=$T/around; git -C "$O" worktree add -q "$W"; mv "$O" "$W/repo"; git -C "$W/repo" worktree repair "$W" >/dev/null 2>&1; no "a worktree around its git directory" "is inside it"; W=$keep
 # What a run leaves in its temporary folder goes with it, also from a folder that can't be opened.
 mkdir "$T/tmp"; export TMPDIR=$T/tmp
 got=$(jail 'for d in /tmp/jail "$HOME/.gemini"; do mkdir -p "$d/shut/in" 2>/dev/null && echo x > "$d/shut/in/file" && chmod 0 "$d/shut/in" "$d/shut" && chmod 0 "$d" && echo made; done; true')

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """vibe-jail <worktree> <out-dir> <model> [vibe args]: run Mistral Vibe jailed to one linked git worktree.
 
 Same file rules as pi-jail (jail_files.py): an almost empty machine, only the worktree writable, git directory and protected paths
@@ -164,6 +164,6 @@ auto_compact_threshold = 400000
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--inner"]: inner(sys.argv[2:])
-    if os.path.realpath(sys.prefix) != os.path.realpath(VENV): os.execv(f"{VENV}/bin/python", [f"{VENV}/bin/python", *sys.argv])
+    if os.path.realpath(sys.prefix) != os.path.realpath(VENV): os.execv(f"{VENV}/bin/python", [f"{VENV}/bin/python", "-I", *sys.argv])
     try: sys.exit(main())
     except Refused as e: print(f"vibe-jail: {e}", file=sys.stderr); sys.exit(2)

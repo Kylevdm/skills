@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """agy-jail <worktree> <out-dir> <model> [agy args]: run Google's Antigravity CLI jailed to one linked git worktree.
 agy-jail --login | --status: sign in for the jail, or check that sign-in.
 
@@ -135,7 +135,7 @@ def base(j, gemini, exe, home, new_session=True):
 
 def run(a, env, cwd, cmd, tty=False):
     import subprocess
-    a = [*a, "--clearenv"]
+    a = [*a, *SEAL, "--clearenv"]
     for k, v in env.items(): a += ["--setenv", k, v]
     a += ["--chdir", cwd, "/usr/bin/python3", "-I", "/tmp/agy_jail.py", "--inner-tty" if tty else "--inner", *cmd]
     p = subprocess.Popen(a, stdin=None if tty else subprocess.DEVNULL)
@@ -210,7 +210,7 @@ def main():
         if os.path.isdir(f"{home}/.cache/ms-playwright"): a += ["--ro-bind", f"{home}/.cache/ms-playwright", f"{home}/.cache/ms-playwright"]
         if os.path.isdir(f"{repo}/.venv"):
             a += ["--ro-bind", f"{repo}/.venv", f"{repo}/.venv"]; path.insert(0, f"{repo}/.venv/bin")
-        a += [*worktree_mounts(wt, listed), *SEAL]
+        a += worktree_mounts(wt, listed)
         env |= {"PATH": ":".join(path), "GIT_CONFIG_GLOBAL": "/tmp/jail/gitconfig", "GIT_CONFIG_NOSYSTEM": "1", "PYTHONPATH": wt}
         return run(a, env, wt, extra[1:] if shell else ["/tmp/bin/agy", "--no-server", "--model", model, "--dangerously-skip-permissions",
                                                        "--disable-slash-commands", "--log-file", "/tmp/out/agy.log", *extra])

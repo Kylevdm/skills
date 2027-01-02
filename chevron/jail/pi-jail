@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """pi-jail <worktree> [pi args]: run pi jailed to one linked git worktree.    e.g. pi-jail ~/ha-spark-wt/fix-123 -p "..." </dev/null
 pi-jail --check <provider/model>: exit 0 if the jail takes that model, else say why not. Starts nothing.
 pi-jail --policy <checkout>: print the repo's protect list, or say why there is none to use (exit 2). Starts nothing.

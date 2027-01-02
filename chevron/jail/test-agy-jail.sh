@@ -78,5 +78,19 @@ mkdir "$T/home"
 got=$({ echo not-a-real-code; sleep 20; } | HOME=$T/home timeout 40 "$JAIL" --login 2>&1) || true
 grep -q invalid_grant <<<"$got" || {
   echo "FAIL: agy can't reach Google's sign-in host through the proxy"; grep '^Error' <<<"$got" || true; exit 1; }
+# The sign-in jail has no worktree, but the rest of the machine must be as closed: a stand-in for agy looks around in it.
+mkdir "$T/fake"; cat > "$T/fake/agy" <<'EOF'
+#!/bin/bash
+for d in / /etc /usr /var; do (echo x > "$d/probe") 2>/dev/null && echo "FAIL: $d is writable during a sign-in"; done
+for p in "$HOME/.config" "$HOME/.ssh" /etc/shadow /etc/hostname /var/lib /opt; do [ ! -e "$p" ] || echo "FAIL: $p is visible during a sign-in"; done
+echo x > "$HOME/.gemini/probe" || echo "FAIL: the sign-in can't be saved"
+echo looked
+EOF
+chmod +x "$T/fake/agy"
+for how in --login --status; do
+  got=$(HOME=$T/home PATH=$T/fake:$PATH "$JAIL" $how 2>&1 </dev/null) || true
+  grep -qx looked <<<"$got" || { echo "FAIL: the look around $how did not finish: ${got:0:300}"; exit 1; }
+  if grep '^FAIL' <<<"$got"; then exit 1; fi
+done
 "$(dirname "$0")/test-links.sh" "$JAIL"
 echo "ok: files, git directory, .env, protected paths, home, /run, network, login and proxy are as they should be"
