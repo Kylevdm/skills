@@ -10,6 +10,8 @@ pi-jail --policy <checkout>: print the repo's protect list, or say why there is 
 - No network. The only way out is a unix socket to a proxy that runs outside, in this process.
 - No login inside. The proxy adds it, and passes only model calls for the one model chosen at the start: no web search or other
   tools run by the provider, no URL or stored-file inputs, no request field it doesn't know.
+- A local model (provider "ollama", from pi's models.json) goes to one fixed address on this machine, LOCAL, whatever models.json says, and
+  gets no login. The same checks apply: one model, one path.
 - pi itself, run outside without a session, hands the proxy the login. It renews ChatGPT logins under its own file lock, so
   overlapping runs and normal pi sessions share one renewal.
 - Limits, or no start: PI_JAIL_MEMORY (2G), PI_JAIL_TASKS (512), and PI_JAIL_MINUTES (45) for runs that aren't interactive.
@@ -27,12 +29,14 @@ sys.path.pop(0)
 PORT, HOME = 8767, os.path.expanduser("~")
 AGENT = f"{HOME}/.pi/agent"
 MAX_BODY, MAX_PARTS, MAX_CALLS, MAX_LINES = 32 << 20, 2_000_000, 4, 5000  # bytes and JSON parts in a request, calls at once, log lines in a run
+LOCAL = "127.0.0.1:18099"  # the local model server: plain HTTP, loopback only
 # provider -> API -> where pi's own catalogue sends it, and the one path it calls there
 ROUTES = {
     "openai": {"openai-responses": ("api.openai.com", "/v1", "/responses")},
     "opencode-go": {"openai-responses": ("opencode.ai", "/inference/go/openai/v1", "/responses"),
                     "openai-completions": ("opencode.ai", "/inference/go/openai/v1", "/chat/completions"),
                     "anthropic-messages": ("opencode.ai", "/inference/go/anthropic", "/v1/messages")},
+    "ollama": {"openai-completions": (LOCAL, "/v1", "/chat/completions")},
 }
 LOGIN = {"openai": ["print-bearer-token", "--provider", "openai", "--min-expiry", "10m"],
          "opencode-go": ["print-api-key", "--provider", "opencode-go"]}
@@ -99,6 +103,16 @@ def limited(memory, tasks, cmd):
 
 # ---- outside: which model
 
+def local_model(model):
+    """pi's models.json entry for a local model, without anything that could hold a login or an address."""
+    try:
+        p = json.load(open(f"{AGENT}/models.json"))["providers"]["ollama"]; found = [m for m in p["models"] if m["id"] == model]
+    except (OSError, ValueError, KeyError, TypeError): raise Refused("can't read a local model list (provider ollama in pi's models.json)") from None
+    if len(found) != 1: raise Refused(f"ollama/{model} isn't in pi's models.json exactly once")
+    keep = ("id", "name", "api", "reasoning", "input", "contextWindow", "maxTokens", "cost", "compat")
+    return {"api": p.get("api")} | {k: v for k, v in found[0].items() if k in keep}
+
+
 def route(name):
     """provider/model[:thinking] -> (provider, model, thinking suffix, API), or Refused."""
     provider, _, rest = name.partition("/")
@@ -106,9 +120,9 @@ def route(name):
     if colon and level not in ("off", "minimal", "low", "medium", "high", "xhigh", "max"): raise Refused(f"unknown thinking level in {name}")
     if provider == "openai-plus2": raise Refused("openai-plus2 isn't supported in the jail yet; use openai")
     if provider not in ROUTES: raise Refused(f"provider {provider or '(none)'} isn't allowed; use {' or '.join(ROUTES)}")
-    if model in BANNED[provider]: raise Refused(f"{provider}/{model} is never used")
+    if model in BANNED.get(provider, ()): raise Refused(f"{provider}/{model} is never used")
     if "-contributor" in model: raise Refused(f"{model} trains on prompts and completions")
-    try: known = json.load(open(f"{AGENT}/models-store.json"))[provider]["models"]
+    try: known = [local_model(model)] if provider == "ollama" else json.load(open(f"{AGENT}/models-store.json"))[provider]["models"]
     except (OSError, ValueError, KeyError, TypeError): raise Refused("can't read pi's model list (models-store.json); start pi once") from None
     apis = {m.get("api") for m in known if m.get("id") == model and m.get("type", "chat") == "chat"}
     if len(apis) != 1: raise Refused(f"{provider}/{model} isn't in pi's model list; give the exact name")
@@ -198,7 +212,7 @@ def connect(host):
     """A connection, tried twice: nothing has been sent yet, so a second try is safe."""
     import http.client
     for last in (False, True):
-        c = http.client.HTTPSConnection(host, timeout=15)
+        c = (http.client.HTTPConnection if host == LOCAL else http.client.HTTPSConnection)(host, timeout=15)
         try: c.connect(); c.sock.settimeout(720); return c
         except OSError:
             c.close()
@@ -207,7 +221,8 @@ def connect(host):
 
 def pi_login(provider):
     """Ask pi, outside the jail and away from the worktree, for the login; it renews one that is about to expire."""
-    import subprocess, tempfile
+    import secrets, subprocess, tempfile
+    if provider == "ollama": return secrets.token_hex(16)  # no login: a random stand-in, so the code that hides logins has nothing real to match
     env = {k: os.environ[k] for k in ("HOME", "PATH", "USER", "LANG") if k in os.environ} | {"PI_OFFLINE": "1"}
     with tempfile.TemporaryDirectory() as d:
         try: p = subprocess.run([f"{AGENT}/bin/pi", "auth", *LOGIN[provider]], cwd=d, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
@@ -323,7 +338,7 @@ def main():
         for d in ("io", "agent"): os.mkdir(f"{j}/{d}")
         with open(f"{j}/gitconfig", "w") as f: f.write("[user]\n\tname = delegate\n\temail = delegate@example.invalid\n[safe]\n\tdirectory = *\n")
         conf = {"baseUrl": f"http://127.0.0.1:{PORT}{ROUTES[provider][api][1]}", "apiKey": "outside-the-jail"}
-        with open(f"{j}/models.json", "w") as f: json.dump({"providers": {provider: conf | ({"compat": CHATGPT} if provider == "openai" else {})}}, f)
+        with open(f"{j}/models.json", "w") as f: json.dump({"providers": {provider: conf | ({"compat": CHATGPT} if provider == "openai" else {"models": [local_model(model)]} if provider == "ollama" else {})}}, f)
         with open(f"{j}/protect-list", "w") as f: f.write("\n".join(listed) + "\n")
         shutil.copyfile(f"{AGENT}/models-store.json", f"{j}/agent/models-store.json")
         proxy(f"{j}/io/proxy.sock", provider, model, api, f"{cache}/proxy.log")
