@@ -32,6 +32,10 @@ one='openai gpt-6.2-sol'; both=$'openai gpt-6.2-sol\nopenai-plus2 gpt-6.2-sol'; 
 
 reset "$one"; run openai/gpt-6.2-sol; check "a missing second account is skipped for Go" 0 "openai/gpt-6.2-sol $GO"
 reset "$one"; go_used 99; run openai/gpt-6.2-sol; check "and stops when Go has no room" 3 "openai/gpt-6.2-sol"
+# Vibe's month is nearly over and Go's is half over: 80% is over Go's pace, though under Vibe's.
+echo '{"week":1,"month":1,"limit_usd":1,"week_resets":"2026-12-21T00:00:00Z","month_resets":"2026-12-22T00:00:00Z"}' >"$tmp/vibe.json"
+export PI_DELEGATE_VIBE_USAGE=$tmp/vibe.json
+reset "$one"; go_used 80; run openai/gpt-6.2-sol; check "Go is held to its own pace, not Vibe's" 3 "openai/gpt-6.2-sol"
 reset "$both"; run openai/gpt-6.2-sol; check "a second account is tried before Go" 0 "openai/gpt-6.2-sol openai-plus2/gpt-6.2-sol $GO"
 reset 'openai-plus2 gpt-6.2-sol'; run openai-plus2/gpt-6.2-sol; check "it works the other way round" 0 "openai-plus2/gpt-6.2-sol $GO"
 reset $'openai gpt-6.2-sol\nopenai-plus2 gpt-6.3-astra'; run openai/gpt-6.2-sol; check "an account without the model is skipped" 0 "openai/gpt-6.2-sol $GO"

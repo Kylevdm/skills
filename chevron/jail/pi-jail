@@ -169,8 +169,8 @@ def request(body, model, api):
     if odd := sorted(set(r) - FIELDS[api]): raise Refused(f"field not allowed: {odd[0][:40]}")
     if r.get("store"): raise Refused("storing responses is not allowed")
     if api == "openai-responses": r["store"] = False  # its default is to store
-    try: check(r, api); return json.dumps(r).encode()
-    except RecursionError: raise Refused("unreadable request") from None
+    try: check(r, api); return json.dumps(r, allow_nan=False).encode()
+    except (ValueError, RecursionError): raise Refused("unreadable request") from None
 
 
 def connect(host):
@@ -247,12 +247,19 @@ def proxy(sock, provider, model, api, log):
             except OSError as e: return self.refuse(502, f"can't reach the provider ({type(e).__name__})")
             try:
                 c.request("POST", self.path, body=body, headers=h); r = c.getresponse()
-                note(r.status); self.send_response(r.status)
+                note(r.status); bad = None
+                if r.status >= 400:  # some quote the login back, so pass on only what can be searched for it
+                    bad = r.read(65537)
+                    if len(bad) > 65536 or r.headers.get("Content-Encoding", "identity").lower() != "identity":
+                        bad = json.dumps({"error": {"message": f"pi-jail: the provider answered {r.status}; its message was too large or compressed to check"}}).encode()
+                    bad = bad.replace(key.encode(), b"[login]")
+                self.send_response(r.status)
                 for k, v in r.headers.items():
+                    if k.lower() == "content-encoding" and bad is not None: continue
                     if k.lower() in ("content-type", "content-encoding", "retry-after", "x-should-retry", "request-id", "x-request-id") or k.lower().startswith("x-ratelimit-"):
                         self.send_header(k, v)
                 self.send_header("Connection", "close"); self.end_headers()
-                if r.status >= 400: self.wfile.write(r.read(65536).replace(key.encode(), b"[login]")); return  # some quote the login back
+                if bad is not None: self.wfile.write(bad); return
                 while d := r.read1(65536): self.wfile.write(d); self.wfile.flush()
             finally: c.close()
 
@@ -284,7 +291,10 @@ def worktree_mounts(wt, repo):
         except OSError as e: raise Refused(f"can't look at the protected path {p} ({e.strerror})") from None
     a = ["--ro-bind", at(f"{wt}/.git"), f"{wt}/.git"]
     lst = f"{HOME}/.config/pi-jail/protect/{os.path.basename(repo)}"
-    prots = [p.rstrip("/") for line in (open(lst) if os.path.exists(lst) else ()) if (p := line.split("#")[0].strip())]
+    try: lines = open(lst).read().splitlines()
+    except FileNotFoundError: lines = []
+    except (OSError, ValueError) as e: raise Refused(f"can't read {lst} ({type(e).__name__})") from None
+    prots = [p.rstrip("/") for line in lines if (p := line.split("#")[0].strip())]
     if bad := [p for p in prots if {"", ".", ".."} & set(p.split("/"))]: raise Refused(f"bad path in {lst}: {bad[0]}")
     prots = [p for p in prots if there(p)]
     # Every folder above a protected path becomes a mount too, so the jail can't rename it and put another in its place.
@@ -304,7 +314,7 @@ def worktree_mounts(wt, repo):
 
 def main():
     import shutil, signal, subprocess, tempfile
-    for s in (signal.SIGTERM, signal.SIGHUP): signal.signal(s, lambda n, _: sys.exit(128 + n))  # clean up; bwrap dies with this process
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT): signal.signal(s, lambda n, _: sys.exit(128 + n))  # clean up; bwrap dies with this process
     if sys.argv[1:2] == ["--check"] and len(sys.argv) == 3: route(sys.argv[2]); return 0
     if len(sys.argv) < 2 or sys.argv[1].startswith("-"): print(__doc__, file=sys.stderr); return 2
     wt, args = os.path.realpath(sys.argv[1]), sys.argv[2:]

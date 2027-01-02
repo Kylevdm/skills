@@ -115,7 +115,7 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     window=$("$(dirname "$0")/bench.sh" --window 2>/dev/null || true)
     five=$(sed -n 's/^last 5 h *\([0-9.]*\)%.*/\1/p' <<<"$window")
     month=$(sed -n 's/^this month *\([0-9.]*\)%.*/\1/p' <<<"$window")
-    pace=$(sed -n 's/.*pace budget to now \([0-9.]*\)%.*/\1/p' <<<"$window")
+    pace=$(sed -n 's/^this month.*pace budget to now \([0-9.]*\)%.*/\1/p' <<<"$window")
     if [ -n "$five" ] && [ -n "$month" ] && [ -n "$pace" ] \
         && awk -v f="$five" -v m="$month" -v p="$pace" 'BEGIN { exit !(f < 15 && m < p) }'; then
       echo "run.sh: every usable Plus account at its usage limit; moving to opencode-go/glm-5.3 (log ${LOG##*/}-go)" >&2
