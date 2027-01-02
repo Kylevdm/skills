@@ -12,7 +12,7 @@
 # on a ChatGPT Plus model is retried once on the other Plus account (<log>-retry;
 # skipped when pi-jail doesn't take that account, as now with openai-plus2);
 # a usage limit there too moves the run to opencode-go/glm-5.3 when the Go window
-# has room (<log>-go), else exits naming both limits.
+# has room (<log>-go, or <log>-retry-go after that retry), else exits naming both limits.
 # vibe/<model> goes to run-vibe.sh instead: Mistral Vibe in vibe-jail, with its
 # own limits and log names.
 # claude/<model> goes to run-claude.sh: Claude Code in claude-jail, likewise.
@@ -25,6 +25,8 @@ set -euo pipefail
 WT=$(realpath -e "$1"); MODEL=$2; BRIEF=$3
 LOG=$(dirname "$WT")/${4:-$(basename "$WT")}
 [ -s "$BRIEF" ] || { echo "run.sh: brief $BRIEF is empty or missing" >&2; exit 2; }
+# A brief can sit in the worktree, where an earlier run could have put a link to something outside the jail.
+[ -f "$BRIEF" ] && [ ! -L "$BRIEF" ] || { echo "run.sh: brief $BRIEF is a link, or not a plain file" >&2; exit 2; }
 case "$MODEL" in
   vibe/*) exec "$(dirname "$0")/run-vibe.sh" "$WT" "${MODEL#vibe/}" "$BRIEF" "${LOG##*/}" ;;
   claude/*) exec "$(dirname "$0")/run-claude.sh" "$WT" "${MODEL#claude/}" "$BRIEF" "${LOG##*/}" ;;
@@ -54,12 +56,13 @@ if ! bwrap --ro-bind / / true 2>/dev/null; then
   exit 4
 fi
 
+text=$(cat "$BRIEF")  # read once: this run may change the file, and a retry must not read it again
 date +%s > "$LOG.start"
 # pi-jail's /tmp is private, so the brief travels as an argument. </dev/null
 # because pi -p otherwise waits on stdin forever. Streaming message_update
 # events are ~99% of the output and nothing reads them, so they are dropped.
 status=0
-pi-jail "$WT" -p --mode json --no-session -na --model "$MODEL" "$(cat "$BRIEF")" \
+pi-jail "$WT" -p --mode json --no-session -na --model "$MODEL" "$text" \
   </dev/null 2>"$LOG.pi.err" \
   | jq -c --unbuffered 'select(.type != "message_update")' >"$LOG.pi.jsonl" \
   || status=$?
@@ -96,7 +99,7 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   retry_brief=$BRIEF
   if [ -z "${PI_DELEGATE_RETRIED:-}" ]; then
     retry_brief="$LOG.retry-brief.md"
-    { cat "$BRIEF"; printf '\n\n## Previous attempt\n\n%s\n' \
+    { printf '%s' "$text"; printf '\n\n## Previous attempt\n\n%s\n' \
       "A previous run on this brief ended on a provider error (network timeout or usage limit). The worktree may hold its partial changes: check git status and git diff, keep what is sound, and finish the task."
     } >"$retry_brief"
   fi

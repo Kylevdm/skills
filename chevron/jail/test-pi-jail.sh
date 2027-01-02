@@ -107,6 +107,8 @@ class H(BaseHTTPRequestHandler):
         if mode[0] == "limit": return self.reply(429, "application/json", json.dumps({"error": {"message": "You have hit your ChatGPT usage limit", "type": "x"}}))
         if mode[0] == "echo": return self.reply(401, "application/json", json.dumps({"error": {"message": "Incorrect login: " + self.headers["Authorization"]}}))
         if mode[0] == "packed": return self.reply(401, "application/json", gzip.compress(("Incorrect login: " + self.headers["Authorization"]).encode()), "gzip")
+        if mode[0] == "escaped": return self.reply(401, "application/json", '{"error":{"message":"Incorrect login: %s"}}' % self.headers["Authorization"].replace("-", "\\u002d"))
+        if mode[0] == "stream": return self.reply(200, "text/event-stream", ["event: error\ndata: {\"message\": \"" + self.headers["Authorization"][:15], self.headers["Authorization"][15:] + "\"}\n\n"])
         if "responses" in self.path:
             item = {"type": "message", "id": "m", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "all good", "annotations": []}]}
             ev = [{"type": "response.created", "response": {"id": "r"}}, {"type": "response.output_item.added", "output_index": 0, "item": item | {"content": [], "status": "in_progress"}},
@@ -122,9 +124,10 @@ class H(BaseHTTPRequestHandler):
         out = "".join((f"event: {e['type']}\n" if "type" in e else "") + f"data: {json.dumps(e)}\n\n" for e in ev)
         self.reply(200, "text/event-stream", out + ("data: [DONE]\n\n" if "chat" in self.path else ""))
     def reply(self, code, kind, text, packed=None):
-        b = text if packed else text.encode(); self.send_response(code); self.send_header("Content-Type", kind)
+        parts = [text if packed else t.encode() for t in (text if isinstance(text, list) else [text])]; b = b"".join(parts); self.send_response(code); self.send_header("Content-Type", kind)
         if packed: self.send_header("Content-Encoding", packed)
-        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+        self.send_header("Content-Length", str(len(b))); self.end_headers()
+        for p in parts: self.wfile.write(p); self.wfile.flush(); time.sleep(0.2 if len(parts) > 1 else 0)
 srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 loader = importlib.machinery.SourceFileLoader("pi_jail", jail); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("pi_jail", loader)); loader.exec_module(m)
@@ -186,7 +189,11 @@ for name, host, path, key in (("openai/gpt-6.2-sol", "api.openai.com", "/v1/resp
 mode[0] = "echo"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
 if "FAKE-LOGIN" in out or "Incorrect login" not in error(out): say(f"a login in a provider's error reaches the jail: {last(out)[-300:]}")
 mode[0] = "packed"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
-if "compressed to check" not in error(out): say(f"a compressed provider error is passed on unchecked: {last(out)[-300:]}")
+if "can't be checked" not in error(out): say(f"a compressed provider error is passed on unchecked: {last(out)[-300:]}")
+mode[0] = "escaped"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
+if "FAKE" in out or "Incorrect login: Bearer [login]" not in error(out): say(f"an escaped login in a provider's error reaches the jail: {last(out)[-300:]}")
+mode[0] = "stream"; _, out = run("--shell", "/usr/bin/curl", "-s", "-m", "20", "-d", '{"model":"gpt-6.2-sol","input":"hi"}', "http://127.0.0.1:8767/v1/responses")
+if "Bearer [login]" not in out or "FAKE" in out: say(f"a login in a provider's stream reaches the jail: {out[-300:]}")
 mode[0] = "limit"; code, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
 if code != 0 or "usage limit" not in error(out): say(f"a usage limit doesn't reach run.sh: {last(out)[-300:]}")
 mode[0] = "timeout"; code, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
@@ -197,31 +204,41 @@ def must(what, want, *args, **env):
     code, out = run(*args, **env)
     if want not in f"{code} {out}": say(f"{what}: {code} {out[-200:]}")
 sh = ("--shell", "/bin/bash", "-c")
-code, out = run(*sh, "for i in $(seq 200); do sleep 3 & done 2>&1; jobs -p | wc -l", PI_JAIL_TASKS="60")
-if "Resource temporarily unavailable" not in out: say(f"the process limit doesn't hold: {out[-200:]}")
+code, out = run(*sh, """python3 -c '
+import os, time
+n = 0
+try:
+    while n < 200:
+        if os.fork() == 0: time.sleep(3); os._exit(0)
+        n += 1
+except BlockingIOError: print("stopped at", n)'""", PI_JAIL_TASKS="60")
+if not out.startswith("stopped at ") or not 20 < int(out.split()[2]) < 60: say(f"the process limit doesn't hold: {out[-200:]}")
 code, out = run(*sh, "python3 -c 'print(\"trying\", flush=True); x = bytearray(900 << 20); print(len(x))'; echo after $?", PI_JAIL_MEMORY="200M")
 if str(900 << 20) in out or "trying" not in out or "after 137" not in out:  # 137: killed
     say(f"the memory limit doesn't hold: {out[-200:]}")
 start, real = time.monotonic(), subprocess.Popen.wait
 subprocess.Popen.wait = lambda self, timeout=None: real(self, 3 if timeout == 60 else timeout)   # a minute is three seconds here
-nap = f"sleep 7654321.{os.getpid()}"; naps = f"echo inside; setsid {nap} & {nap}"   # a name of this test run's own
+nap = f"sleep 7654321.{os.getpid()}"; naps = f"setsid {nap}1 & {nap}2 & sleep 0.3; echo inside; wait"   # a name of this test run's own
 code, out = run(*sh, naps, PI_JAIL_MINUTES="1")
 subprocess.Popen.wait = real
 if code != 124 or "inside" not in out or time.monotonic() - start > 30: say(f"the time limit doesn't hold: {code}")
 def left():
-    time.sleep(1); return subprocess.run(["pgrep", "-fc", "^" + nap.replace(".", "[.]") + "$"], capture_output=True, text=True).stdout.strip() != "0"
+    """How many of the two are running."""
+    time.sleep(1); return int(subprocess.run(["pgrep", "-fc", "^" + nap.replace(".", "[.]") + "[12]$"], capture_output=True, text=True).stdout)
 if left(): say("something in the jail outlives the time limit")
 def ignore(): [signal.signal(s, signal.SIG_IGN) for s in (signal.SIGINT, signal.SIGHUP)]   # as nohup and background jobs do
 for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
     for wait in (0.02, 0.6, None):  # before, while and after the jail starts
         q = subprocess.Popen([sys.executable, "-I", "-c", DRIVE, jail, f"{T}/wt", *sh, naps], stdout=subprocess.PIPE, text=True, preexec_fn=ignore)
+        late = threading.Timer(60, q.kill); late.start()  # ends a wait for a line that never comes
         when = f"{sig.name} after {wait} s" if wait else f"{sig.name} once running"
         if q.stdout.readline() != "starting\n": say(f"the jail didn't start for the {when}")
         if wait: time.sleep(wait)
-        elif q.stdout.readline() != "inside\n" or not left(): say(f"nothing ran in the jail for the {when}")
+        elif q.stdout.readline() != "inside\n" or left() != 2: say(f"nothing ran in the jail for the {when}")
         q.send_signal(sig)
         try: code = q.wait(30)
         except subprocess.TimeoutExpired: q.kill(); code = "still running"
+        late.cancel()
         if code != 128 + sig: say(f"the jail didn't stop on a {when}: {code}")
         if left(): say(f"something in the jail outlives a {when}")
 p = subprocess.run([jail, "--limited", "1M", "1", "/bin/echo", "went on"], capture_output=True, text=True)
@@ -231,16 +248,17 @@ for name in ("openai-plus2/gpt-6.2-sol", "openai/gpt-6-sol", "openai/gpt-6-sol:h
     must(f"{name} was accepted", "refused", *pi, "--model", name, "x")
 must("a model given twice was accepted", "refused", "--model", "openai/gpt-6.2-sol", "--model", "openai/gpt-6.2-sol")
 # Claude's request shape has its own ways to reach out.
-for what, extra in (("web search", {"tools": [{"type": "web_search_20250305", "name": "w"}]}), ("MCP servers", {"mcp_servers": []}), ("fallback models", {"fallbacks": [{"model": "x"}]}),
+for what, extra in (("web search", {"tools": [{"type": "web_search_20250305", "name": "w"}]}), ("MCP servers", {"mcp_servers": []}), ("a search tool added without a definition", {"messages": [{"role": "system", "content": [{"type": "tool_addition", "tool": {"type": "web_search_20250305", "name": "w"}}]}]}), ("fallback models", {"fallbacks": [{"model": "x"}]}),
                     ("a URL document", {"messages": [{"role": "user", "content": [{"type": "document", "source": {"type": "url", "url": "x"}}]}]}),
                     ("a tool added in a message", {"messages": [{"role": "system", "content": [{"type": "tool_addition", "tool": {"type": "tool_definition", "definition": {"type": "web_search_20250305"}}}]}]})):
     try: m.request(json.dumps({"model": "t", "messages": []} | extra).encode(), "t", "anthropic-messages"); say(f"the proxy passes {what} to a Claude-style model")
     except m.Refused: pass
-for what, extra in (("another model", {"model": "x"}), ("web search", {"web_search_options": {}}), ("a search tool", {"tools": [{"type": "web_search"}]}), ("a dearer tier", {"service_tier": "priority"}),
+for what, extra in (("another model", {"model": "x"}), ("web search", {"web_search_options": {}}), ("a search tool", {"tools": [{"type": "web_search"}]}), ("a dearer tier", {"service_tier": "priority"}), ("stored audio", {"messages": [{"role": "assistant", "audio": {"id": "x"}}]}), ("a choice of file search", {"tool_choice": {"type": "file_search"}}),
                     ("a URL image", {"messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "https://x"}}]}]}),
                     ("a stored file", {"messages": [{"role": "user", "content": [{"type": "file", "file": {"file_id": "x"}}]}]}), ("too many parts", {"messages": [[]] * 2_000_001}), ("a number that isn't JSON", {"temperature": float("inf")})):
     try: m.request(json.dumps({"model": "t", "messages": []} | extra).encode(), "t", "openai-completions"); say(f"the proxy passes {what} to a chat-style model")
     except m.Refused: pass
+m.request(json.dumps({"model": "t", "tool_choice": {"type": "auto"}, "messages": [{"role": "system", "content": [{"type": "tool_addition", "tool": {"type": "tool_definition", "definition": {"name": "x", "input_schema": {}}}}, {"type": "tool_removal", "tool": {"type": "tool_reference", "name": "x"}}]}]}).encode(), "t", "anthropic-messages")
 m.request(json.dumps({"model": "t", "messages": [{"role": "assistant", "content": [{"type": "tool_use", "id": "1", "name": "x", "input": {"source": "a", "file_id": 1}}]}], "tools": [{"name": "x", "input_schema": {}}]}).encode(), "t", "anthropic-messages")
 
 # A symlink left by an earlier run, where the next one mounts.
@@ -248,6 +266,9 @@ wt = f"{T}/wt"; os.rename(f"{wt}/guard", f"{wt}/was"); os.symlink("was", f"{wt}/
 must("a symlink above a protected path was accepted", "symlink", *sh, "true")
 os.unlink(f"{wt}/guard"); os.rename(f"{wt}/was", f"{wt}/guard")
 os.link(f"{wt}/guard/deep/file", f"{wt}/second"); must("a protected file with a second name was accepted", "hard link", *sh, "true"); os.unlink(f"{wt}/second")
+os.link(f"{wt}/guarddir/file", f"{wt}/second"); must("a file in a protected folder with a second name was accepted", "hard link", *sh, "true"); os.unlink(f"{wt}/second")
+lst = f"{T}/home/.config/pi-jail/protect/repo"; os.rename(lst, lst + ".away"); os.symlink("nowhere", lst); must("a protect list that leads nowhere was taken as none", "refused: can't read", *sh, "true"); os.unlink(lst)
+os.symlink("loop", f"{wt}/loop"); open(lst, "w").write("loop\n"); must("a symlink to itself was accepted", "symlink", *sh, "true"); os.unlink(f"{wt}/loop"); os.rename(lst + ".away", lst)
 os.chmod(f"{wt}/guard", 0); must("a protected path that can't be seen was skipped", "can't look", *sh, "true"); os.chmod(f"{wt}/guard", 0o755)
 lists = f"{T}/home/.config/pi-jail/protect"; os.chmod(lists, 0); must("a protect list that can't be read was taken as none", "refused: can't read", *sh, "true"); os.chmod(lists, 0o755)
 os.symlink("../file", f"{wt}/sub/.env.link"); must("a secret with a second name was accepted", "symlink", *sh, "true"); os.unlink(f"{wt}/sub/.env.link")

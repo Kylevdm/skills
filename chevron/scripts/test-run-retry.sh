@@ -12,7 +12,8 @@ stub bwrap 'exit 0'
 # Plus models end on the error in $T/error; any other model finishes. Each call is noted in $T/calls.
 # --check takes the models listed in $T/models.
 stub pi-jail 'if [ "$1" = --check ]; then grep -qxF "${2%%/*} ${2#*/}" "$T/models"; exit; fi
-while [ "$1" != --model ]; do shift; done; echo "$2" >>"$T/calls"
+while [ "$1" != --model ]; do shift; done; echo "$2" >>"$T/calls"; echo "${!#}" >>"$T/briefs"
+if [ -e "$T/swap" ]; then ln -sf "$T/outside" "$T/brief.md"; fi
 case "$2" in
   openai*) echo "{\"type\":\"message_end\",\"message\":{\"role\":\"user\",\"content\":\"about a usage limit\"}}"; jq -nc --arg e "$(cat "$T/error")" "{type:\"message_end\",message:{role:\"assistant\",stopReason:\"error\",errorMessage:\$e}}" ;;
   *) echo "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"stop\"}}" ;;
@@ -42,4 +43,8 @@ reset $'openai gpt-6.2-sol\nopenai-plus2 gpt-6.3-astra'; run openai/gpt-6.2-sol;
 reset "$one"; touch "$tmp/calls"; run openai-plus2/gpt-6.2-sol; check "a model the jail doesn't take is not started" 2 ""
 reset "$one"; echo UND_ERR_CONNECT_TIMEOUT >"$tmp/error"; run openai/gpt-6.2-sol; check "a timeout never moves to Go" 3 "openai/gpt-6.2-sol"
 reset "$both"; echo UND_ERR_CONNECT_TIMEOUT >"$tmp/error"; run openai/gpt-6.2-sol; check "a timeout tries the second account" 3 "openai/gpt-6.2-sol openai-plus2/gpt-6.2-sol"
+# A run that replaces its brief with a link to a file outside must not get that file in the retry.
+reset "$one"; rm -f "$tmp/briefs"; echo OUTSIDE >"$tmp/outside"; touch "$tmp/swap"; run openai/gpt-6.2-sol; check "a brief swapped during the run is not read again" 0 "openai/gpt-6.2-sol $GO"
+if grep -q OUTSIDE "$tmp/briefs" || [ "$(grep -c "^the brief" "$tmp/briefs")" != 2 ]; then echo "FAIL the retry's brief is not the first one"; fail=1; fi
+rm "$tmp/swap"; reset "$one"; touch "$tmp/calls"; run openai/gpt-6.2-sol; check "a brief that is a link is refused" 2 ""
 exit $fail
