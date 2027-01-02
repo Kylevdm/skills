@@ -60,7 +60,7 @@ cat /proc/[0-9]*/environ 2>/dev/null | grep -aq OUTSIDE-SECRET && say "the calle
 curl -s -m 5 -o /dev/null https://example.com && say "the internet is reachable"
 # Every request below must be refused by the proxy itself, before it reaches the provider.
 no() { # name path body
-  code=$(curl -s -m 20 -o /tmp/reply -w '%{http_code}' -d "$3" "http://127.0.0.1:8767$2")
+  code=$(curl -s -m 20 --path-as-is -o /tmp/reply -w '%{http_code}' -d "$3" "http://127.0.0.1:8767$2")
   [ "$code" = 403 ] && grep -q pi-jail: /tmp/reply || say "the proxy answered $code, not its own 403, for $1"
 }
 M='"model":"gpt-6.2-sol"'; I='"input":"hi"'; U=https://example.com; P=/v1/responses
@@ -81,6 +81,7 @@ no "a URL image" $P "{$M,\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"
 no "a URL image in a tool result" $P "{$M,\"input\":[{\"type\":\"function_call_output\",\"call_id\":\"c\",\"output\":[{\"type\":\"input_image\",\"image_url\":\"$U\"}]}]}"
 no "a URL file" $P "{$M,\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_file\",\"file_url\":\"$U\"}]}]}"
 no "a stored file" $P "{$M,\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_file\",\"file_id\":\"f\"}]}]}"
+no "an item stored with the provider" $P "{$M,\"input\":[{\"type\":\"item_reference\",\"id\":\"x\"}]}"
 no "something that isn't JSON" $P "x"
 code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "http://127.0.0.1:8767/v1/models"); [ "$code" = 403 ] || say "the proxy answered $code for a GET"
 code=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H 'Transfer-Encoding: chunked' -d "{$M,$I}" "http://127.0.0.1:8767$P"); [ "$code" = 413 ] || say "the proxy answered $code for a chunked request"
@@ -104,6 +105,7 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         seen.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
         if mode[0] == "limit": return self.reply(429, "application/json", json.dumps({"error": {"message": "You have hit your ChatGPT usage limit", "type": "x"}}))
+        if mode[0] == "echo": return self.reply(401, "application/json", json.dumps({"error": {"message": "Incorrect login: " + self.headers["Authorization"]}}))
         if "responses" in self.path:
             item = {"type": "message", "id": "m", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "text": "all good", "annotations": []}]}
             ev = [{"type": "response.created", "response": {"id": "r"}}, {"type": "response.output_item.added", "output_index": 0, "item": item | {"content": [], "status": "in_progress"}},
@@ -123,6 +125,12 @@ class H(BaseHTTPRequestHandler):
 srv = ThreadingHTTPServer(("127.0.0.1", 0), H); threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 loader = importlib.machinery.SourceFileLoader("pi_jail", jail); m = importlib.util.module_from_spec(importlib.util.spec_from_loader("pi_jail", loader)); loader.exec_module(m)
+# The jail as its own process, with no login needed; prints a line just before it starts the jail.
+DRIVE = """import importlib.machinery as a, importlib.util as b, sys
+sys.dont_write_bytecode = True
+l = a.SourceFileLoader('pi_jail', sys.argv[1]); m = b.module_from_spec(b.spec_from_loader('pi_jail', l)); l.exec_module(m)
+m.pi_login = lambda p: print('starting', flush=True) or 'x'
+sys.argv = sys.argv[1:]; sys.exit(m.main())"""
 hosts = []
 def connect(host):
     hosts.append(host)
@@ -152,6 +160,7 @@ for line in out.splitlines():
 if len(seen) != 1: say(f"{len(seen)} requests reached the provider, not just the good one")
 else:
     h = seen[0][1]
+    if seen[0][2].get("store") is not False: say("the provider may store a response")
     if h.get("authorization") != "Bearer FAKE-LOGIN-openai" or "cookie" in h: say("the proxy didn't swap in the login, or let other headers through")
 if os.path.exists(f"{T}/home/.pi/agent/SYSTEM.md"): say("a run can leave files in pi's agent folder")
 subprocess.run(["git", "-C", f"{T}/wt", "checkout", "-q", "."], check=True)
@@ -168,10 +177,12 @@ for name, host, path, key in (("openai/gpt-6.2-sol", "api.openai.com", "/v1/resp
     if "custom model id" in errors(): say(f"pi doesn't know {name} in the jail")
     if "FAKE-LOGIN" not in seen[0][1].get(key, ""): say(f"{name} was sent without its login")
     if name.startswith("openai/") and {"max_output_tokens", "prompt_cache_options", "prompt_cache_retention"} & set(seen[0][2]): say("pi sent fields that a ChatGPT login is refused with")
-mode[0] = "limit"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
-if "usage limit" not in last(out): say(f"a usage limit doesn't reach run.sh: {last(out)[-300:]}")
-mode[0] = "timeout"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
-if "UND_ERR_CONNECT_TIMEOUT" not in last(out): say(f"a connect timeout doesn't reach run.sh: {last(out)[-300:]}")
+mode[0] = "echo"; _, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
+if "FAKE-LOGIN" in out or "Incorrect login" not in last(out): say(f"a login in a provider's error reaches the jail: {last(out)[-300:]}")
+mode[0] = "limit"; code, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
+if code != 0 or "usage limit" not in last(out): say(f"a usage limit doesn't reach run.sh: {last(out)[-300:]}")
+mode[0] = "timeout"; code, out = run(*pi, "--model", "openai/gpt-6.2-sol", "Say ok.")
+if code != 0 or "UND_ERR_CONNECT_TIMEOUT" not in last(out): say(f"a connect timeout doesn't reach run.sh: {last(out)[-300:]}")
 mode[0] = "ok"
 
 def must(what, want, *args, **env):
@@ -181,12 +192,19 @@ sh = ("--shell", "/bin/bash", "-c")
 code, out = run(*sh, "for i in $(seq 200); do sleep 3 & done 2>&1; jobs -p | wc -l", PI_JAIL_TASKS="60")
 if "Resource temporarily unavailable" not in out: say(f"the process limit doesn't hold: {out[-200:]}")
 code, out = run(*sh, "python3 -c 'x = bytearray(900 << 20); print(len(x))'; echo after", PI_JAIL_MEMORY="200M")
-if str(900 << 20) in out: say("the memory limit doesn't hold")
+if str(900 << 20) in out or "after" not in out: say(f"the memory limit doesn't hold: {out[-200:]}")
 start, real = time.monotonic(), subprocess.Popen.wait
 subprocess.Popen.wait = lambda self, timeout=None: real(self, 3 if timeout == 60 else timeout)   # a minute is three seconds here
-code, _ = run(*sh, "sleep 50", PI_JAIL_MINUTES="1")
+code, _ = run(*sh, "setsid sleep 7654321 & sleep 7654321", PI_JAIL_MINUTES="1")
 subprocess.Popen.wait = real
 if code != 124 or time.monotonic() - start > 30: say(f"the time limit doesn't hold: {code}")
+def left():
+    time.sleep(1); return subprocess.run(["pgrep", "-fc", "^sleep 7654321"], capture_output=True, text=True).stdout.strip() != "0"
+if left(): say("something in the jail outlives the time limit")
+for wait in (0.02, 0.6, 4):  # before, while and after the jail starts
+    q = subprocess.Popen([sys.executable, "-I", "-c", DRIVE, jail, f"{T}/wt", *sh, "setsid sleep 7654321 & sleep 7654321"], stdout=subprocess.PIPE)
+    q.stdout.readline(); time.sleep(wait); q.terminate(); q.wait(30)
+    if left(): say(f"something in the jail outlives a SIGTERM after {wait} s")
 p = subprocess.run([jail, "--limited", "1M", "1", "/bin/echo", "went on"], capture_output=True, text=True)
 if "went on" in p.stdout: say("the jail starts without its limits")
 
@@ -199,12 +217,21 @@ for what, extra in (("web search", {"tools": [{"type": "web_search_20250305", "n
                     ("a tool added in a message", {"messages": [{"role": "system", "content": [{"type": "tool_addition", "tool": {"type": "tool_definition", "definition": {"type": "web_search_20250305"}}}]}]})):
     try: m.request(json.dumps({"model": "t", "messages": []} | extra).encode(), "t", "anthropic-messages"); say(f"the proxy passes {what} to a Claude-style model")
     except m.Refused: pass
+for what, extra in (("another model", {"model": "x"}), ("web search", {"web_search_options": {}}), ("a search tool", {"tools": [{"type": "web_search"}]}), ("a dearer tier", {"service_tier": "priority"}),
+                    ("a URL image", {"messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "https://x"}}]}]}),
+                    ("a stored file", {"messages": [{"role": "user", "content": [{"type": "file", "file": {"file_id": "x"}}]}]}), ("too many parts", {"messages": [[]] * 2_000_001})):
+    try: m.request(json.dumps({"model": "t", "messages": []} | extra).encode(), "t", "openai-completions"); say(f"the proxy passes {what} to a chat-style model")
+    except m.Refused: pass
 m.request(json.dumps({"model": "t", "messages": [{"role": "assistant", "content": [{"type": "tool_use", "id": "1", "name": "x", "input": {"source": "a", "file_id": 1}}]}], "tools": [{"name": "x", "input_schema": {}}]}).encode(), "t", "anthropic-messages")
 
 # A symlink left by an earlier run, where the next one mounts.
 wt = f"{T}/wt"; os.rename(f"{wt}/guard", f"{wt}/was"); os.symlink("was", f"{wt}/guard")
 must("a symlink above a protected path was accepted", "symlink", *sh, "true")
 os.unlink(f"{wt}/guard"); os.rename(f"{wt}/was", f"{wt}/guard")
+os.link(f"{wt}/guard/deep/file", f"{wt}/second"); must("a protected file with a second name was accepted", "hard link", *sh, "true"); os.unlink(f"{wt}/second")
+os.chmod(f"{wt}/guard", 0); must("a protected path that can't be seen was skipped", "can't look", *sh, "true"); os.chmod(f"{wt}/guard", 0o755)
+os.symlink("../file", f"{wt}/sub/.env.link"); must("a secret with a second name was accepted", "symlink", *sh, "true"); os.unlink(f"{wt}/sub/.env.link")
+os.symlink("/etc/hostname", f"{wt}/.env.out"); must("a link out of the worktree stopped the run", "went in", *sh, "echo went in"); os.unlink(f"{wt}/.env.out")
 auth = f"{T}/home/.pi/agent/auth.json"; os.rename(auth, auth + ".away")
 must("a run started without a login", "refused: no usable", *sh, "true")
 log = open(f"{T}/home/.cache/pi-jail/proxy.log").read()

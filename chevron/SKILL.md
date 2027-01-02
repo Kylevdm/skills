@@ -236,7 +236,7 @@ delegate loosened, bypassed or dropped a guard, even if you caught it.
   content, are in `~/.cache/pi-jail/proxy.log`: look there when a run ends on a `pi-jail:` error.
 - **Limits** in pi-jail: 2 GB of memory, 512 processes, and 45 minutes unless it is interactive (exit 124). Raise one
   for a run with `PI_JAIL_MEMORY=4G`, `PI_JAIL_TASKS` or `PI_JAIL_MINUTES`. They need a systemd user session; without it nothing starts.
-- pi-jail refuses a worktree where a protected path or `.env*` file is reached through a symlink. Look at what put it there before removing it.
+- pi-jail refuses a worktree where a protected path or `.env*` file has a second way in: a symlink or a hard link. Look at what put it there before removing it.
 - Protected paths in `~/.config/pi-jail/protect/<repo-name>` are enforced twice: read-only mounts
   in pi-jail and `~/.pi/agent/extensions/protected-paths.ts`.
 - `~/.pi/agent/extensions/command-gate.ts` blocks git publish/commit, `gh`, curl/wget/ssh, package

@@ -14,7 +14,7 @@ stub bwrap 'exit 0'
 stub pi-jail 'if [ "$1" = --check ]; then grep -qxF "${2%%/*} ${2#*/}" "$T/models"; exit; fi
 while [ "$1" != --model ]; do shift; done; echo "$2" >>"$T/calls"
 case "$2" in
-  openai*) jq -nc --arg e "$(cat "$T/error")" "{type:\"message_end\",message:{role:\"assistant\",stopReason:\"error\",errorMessage:\$e}}" ;;
+  openai*) echo "{\"type\":\"message_end\",\"message\":{\"role\":\"user\",\"content\":\"about a usage limit\"}}"; jq -nc --arg e "$(cat "$T/error")" "{type:\"message_end\",message:{role:\"assistant\",stopReason:\"error\",errorMessage:\$e}}" ;;
   *) echo "{\"type\":\"message_end\",\"message\":{\"role\":\"assistant\",\"stopReason\":\"stop\"}}" ;;
 esac'
 git init -q "$tmp/repo"; git -C "$tmp/repo" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m x

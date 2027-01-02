@@ -20,7 +20,7 @@ Interactive sessions are kept in ~/.local/share/pi-jail/sessions, one folder per
 import json, os, re, sys
 PORT, HOME = 8767, os.path.expanduser("~")
 AGENT = f"{HOME}/.pi/agent"
-MAX_BODY, MAX_CALLS = 64 << 20, 8
+MAX_BODY, MAX_PARTS, MAX_CALLS, MAX_LINES = 32 << 20, 2_000_000, 4, 5000  # bytes and JSON parts in a request, calls at once, log lines in a run
 # provider -> API -> where pi's own catalogue sends it, and the one path it calls there
 ROUTES = {
     "openai": {"openai-responses": ("api.openai.com", "/v1", "/responses")},
@@ -45,6 +45,14 @@ FIELDS = {
                            "prompt_cache_retention"},
     "anthropic-messages": {"model", "messages", "system", "tools", "tool_choice", "max_tokens", "stream", "metadata", "thinking",
                            "temperature", "top_p", "top_k", "stop_sequences", "output_config", "cache_control"},
+}
+# The kinds of message and content pi sends. Others can point at things stored with the provider.
+KINDS = {
+    "openai-responses": {"message", "input_text", "input_image", "output_text", "refusal", "reasoning", "summary_text", "reasoning_text", "function_call",
+                         "function_call_output", "custom_tool_call", "custom_tool_call_output", "additional_tools", "tool_search_call", "tool_search_output",
+                         "configuration_update"},
+    "openai-completions": {"text", "image_url", "refusal", "thinking", "reasoning"},
+    "anthropic-messages": {"text", "image", "document", "thinking", "redacted_thinking", "tool_use", "tool_result", "tool_addition", "tool_removal", "tool_reference"},
 }
 HEADERS = {"content-type", "accept", "user-agent", "session-id", "x-client-request-id", "anthropic-version", "anthropic-beta"}
 
@@ -136,6 +144,9 @@ def check(x, api):
     for key, v in x.items():
         k = key.lower()
         if k in ("parameters", "input_schema") or (claude and k == "input" and x.get("type") == "tool_use"): continue
+        if k in ("input", "content", "output", "system") and isinstance(v, list):
+            for t in v:
+                if isinstance(t, dict) and not ("type" not in t and "role" in t) and t.get("type") not in KINDS[api]: raise Refused("unknown kind of content")
         if k in ("file_id", "file_url", "server_url", "connector_id", "mcp_servers"): raise Refused(f"{k} is not allowed")
         if k == "image_url":
             url = v.get("url") if isinstance(v, dict) else v
@@ -150,12 +161,14 @@ def check(x, api):
 
 def request(body, model, api):
     """The request to send on, written out again from what was checked, so that both ends read the same thing."""
+    if sum(body.count(c) for c in b"{[,") > MAX_PARTS: raise Refused("request has too many parts")
     try: r = json.loads(body)
     except (ValueError, RecursionError): raise Refused("unreadable request") from None
     if not isinstance(r, dict): raise Refused("unreadable request")
     if r.get("model") != model: raise Refused(f"only {model} is allowed")
     if odd := sorted(set(r) - FIELDS[api]): raise Refused(f"field not allowed: {odd[0][:40]}")
     if r.get("store"): raise Refused("storing responses is not allowed")
+    if api == "openai-responses": r["store"] = False  # its default is to store
     try: check(r, api); return json.dumps(r).encode()
     except RecursionError: raise Refused("unreadable request") from None
 
@@ -185,13 +198,16 @@ def pi_login(provider):
 
 def proxy(sock, provider, model, api, log):
     """Serve the jail's socket. Fails here, before the jail starts, if there is no login."""
-    import socketserver, threading, time
+    import socket, socketserver, threading, time
     from http.server import BaseHTTPRequestHandler
     host, base, call = ROUTES[provider][api]
-    lock, slots = threading.Lock(), threading.BoundedSemaphore(MAX_CALLS)
+    lock, parsing, slots, lines = threading.Lock(), threading.Lock(), threading.BoundedSemaphore(MAX_CALLS), iter(range(MAX_LINES))
+    if os.path.exists(log) and os.path.getsize(log) > 10 << 20: os.replace(log, f"{log}.1")
     out = os.fdopen(os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600), "a", buffering=1)
     have = [pi_login(provider), time.monotonic()]
 
+    def note(what):
+        if next(lines, None) is not None: out.write(f"{time.strftime('%F %T')} {os.getpid()} {base}{call} {model} {what}\n")
     def login():
         with lock:
             if time.monotonic() - have[1] > 240: have[:] = pi_login(provider), time.monotonic()
@@ -200,9 +216,15 @@ def proxy(sock, provider, model, api, log):
     class H(BaseHTTPRequestHandler):
         timeout = 720
         def log_message(self, *a): pass
-        def note(self, status): out.write(f"{time.strftime('%F %T')} {os.getpid()} {self.command[:8]} {self.path.split('?')[0][:80]!a} {model} {status}\n")
+        def setup(self):
+            super().setup(); self.late = threading.Timer(60, self.cut); self.late.daemon = True; self.late.start()
+        def cut(self):
+            """A request must be in within a minute, however slowly it drips."""
+            try: self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError: pass
+        def finish(self): self.late.cancel(); super().finish()
         def refuse(self, code, why):
-            self.note(f"REFUSED {code} {why!a}"); b = json.dumps({"error": {"type": "permission_error", "message": f"pi-jail: {why}"}}).encode()
+            note(f"REFUSED {code} {why.split(':')[0]}"); b = json.dumps({"error": {"type": "permission_error", "message": f"pi-jail: {why}"}}).encode()
             self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("x-should-retry", "false")
             self.send_header("Content-Length", str(len(b))); self.send_header("Connection", "close"); self.end_headers(); self.wfile.write(b)
         def do_GET(self): self.refuse(403, "path blocked")
@@ -212,7 +234,9 @@ def proxy(sock, provider, model, api, log):
             if path != base + call or query not in (("", "beta=true") if api == "anthropic-messages" else ("",)): return self.refuse(403, "path blocked")
             size = self.headers.get("Content-Length", "")
             if not re.fullmatch(r"[0-9]{1,9}", size) or int(size) > MAX_BODY: return self.refuse(413, "no content length, or too large")
-            try: body = request(self.rfile.read(int(size)), model, api)
+            body = self.rfile.read(int(size)); self.late.cancel()
+            try:
+                with parsing: body = request(body, model, api)
             except Refused as e: return self.refuse(403, str(e))
             h = {k: v for k, v in self.headers.items() if k.lower() in HEADERS or k.lower().startswith(("x-stainless-", "x-opencode-"))}
             try: key = login()
@@ -223,11 +247,12 @@ def proxy(sock, provider, model, api, log):
             except OSError as e: return self.refuse(502, f"can't reach the provider ({type(e).__name__})")
             try:
                 c.request("POST", self.path, body=body, headers=h); r = c.getresponse()
-                self.note(r.status); self.send_response(r.status)
+                note(r.status); self.send_response(r.status)
                 for k, v in r.headers.items():
                     if k.lower() in ("content-type", "content-encoding", "retry-after", "x-should-retry", "request-id", "x-request-id") or k.lower().startswith("x-ratelimit-"):
                         self.send_header(k, v)
                 self.send_header("Connection", "close"); self.end_headers()
+                if r.status >= 400: self.wfile.write(r.read(65536).replace(key.encode(), b"[login]")); return  # some quote the login back
                 while d := r.read1(65536): self.wfile.write(d); self.wfile.flush()
             finally: c.close()
 
@@ -239,7 +264,7 @@ def proxy(sock, provider, model, api, log):
         def process_request_thread(self, req, addr):
             try: super().process_request_thread(req, addr)
             finally: slots.release()
-        def handle_error(self, *a): out.write(f"{time.strftime('%F %T')} {os.getpid()} error {type(sys.exc_info()[1]).__name__}\n")
+        def handle_error(self, *a): note(f"error {type(sys.exc_info()[1]).__name__}")
     s = S(sock, H); threading.Thread(target=s.serve_forever, daemon=True).start()
 
 
@@ -249,13 +274,19 @@ def worktree_mounts(wt, repo):
     """Read-only and hidden paths in the worktree. An earlier run could have left a symlink there, and bwrap can follow one out of
     the jail while it sets up a mount (CVE-2026-87766), so every mount point must be free of them."""
     def at(p):
+        """p itself, if it can be protected at this one name."""
         if os.path.realpath(p) != p: raise Refused(f"{os.path.relpath(p, wt)} is, or is reached through, a symlink; the jail can't protect it")
+        if os.path.isfile(p) and os.lstat(p).st_nlink != 1: raise Refused(f"{os.path.relpath(p, wt)} has a second name (a hard link); the jail can't protect it")
         return p
+    def there(p):
+        try: os.lstat(f"{wt}/{p}"); return True
+        except (FileNotFoundError, NotADirectoryError): return False
+        except OSError as e: raise Refused(f"can't look at the protected path {p} ({e.strerror})") from None
     a = ["--ro-bind", at(f"{wt}/.git"), f"{wt}/.git"]
     lst = f"{HOME}/.config/pi-jail/protect/{os.path.basename(repo)}"
-    prots = [os.path.normpath(p) for line in (open(lst) if os.path.exists(lst) else ()) if (p := line.split("#")[0].strip())]
-    if bad := [p for p in prots if p.startswith("/") or p.split("/")[0] in (".", "..")]: raise Refused(f"bad path in {lst}: {bad[0]}")
-    prots = [p for p in prots if os.path.lexists(f"{wt}/{p}")]
+    prots = [p.rstrip("/") for line in (open(lst) if os.path.exists(lst) else ()) if (p := line.split("#")[0].strip())]
+    if bad := [p for p in prots if {"", ".", ".."} & set(p.split("/"))]: raise Refused(f"bad path in {lst}: {bad[0]}")
+    prots = [p for p in prots if there(p)]
     # Every folder above a protected path becomes a mount too, so the jail can't rename it and put another in its place.
     above = {"/".join(p.split("/")[:n]) for p in prots for n in range(1, p.count("/") + 1)}
     for d in sorted(above, key=lambda d: d.count("/")): a += ["--bind", at(f"{wt}/{d}"), f"{wt}/{d}"]
@@ -263,8 +294,11 @@ def worktree_mounts(wt, repo):
     def unreadable(e): raise Refused(f"can't search {e.filename} for .env files")
     for d, dirs, files in os.walk(wt, onerror=unreadable):  # doesn't follow symlinks
         dirs[:] = [x for x in dirs if x != "node_modules"]
-        for f in files:
-            if f.startswith(".env") and not f.endswith(".example") and not os.path.islink(f"{d}/{f}"): a += ["--ro-bind", "/dev/null", at(f"{d}/{f}")]
+        for f in files + dirs:
+            if not f.startswith(".env") or f.endswith(".example"): continue
+            if os.path.islink(f"{d}/{f}"):  # out of the worktree it leads nowhere in the jail; inside, it gives a secret a second name
+                if os.path.exists(f"{d}/{f}") and os.path.realpath(f"{d}/{f}").startswith(f"{wt}/"): raise Refused(f"{os.path.relpath(f'{d}/{f}', wt)} is a symlink to a file the jail would show")
+            elif f in files: a += ["--ro-bind", "/dev/null", at(f"{d}/{f}")]
     return a
 
 
@@ -274,7 +308,7 @@ def main():
     if sys.argv[1:2] == ["--check"] and len(sys.argv) == 3: route(sys.argv[2]); return 0
     if len(sys.argv) < 2 or sys.argv[1].startswith("-"): print(__doc__, file=sys.stderr); return 2
     wt, args = os.path.realpath(sys.argv[1]), sys.argv[2:]
-    if not os.path.isfile(f"{wt}/.git"): raise Refused(f"{wt} is not a linked git worktree (git worktree add)")
+    if os.path.islink(f"{wt}/.git") or not os.path.isfile(f"{wt}/.git"): raise Refused(f"{wt} is not a linked git worktree (git worktree add)")
     git = subprocess.run(["git", "-C", wt, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, check=True).stdout.strip()
     repo = os.path.dirname(git)
     if wt in (repo, HOME, "/") or wt.startswith(HOME + "/."): raise Refused(f"unsafe worktree {wt}")
@@ -324,11 +358,20 @@ def main():
         a += ["--chdir", wt, "/usr/bin/python3", "-I", "/tmp/pi_jail.py", "--inner"]
         a += shell if shell else [f"{AGENT}/bin/pi", "--model", f"{provider}/{model}{level}", *args]
         # bwrap is process 1 in the jail, where its own starting environment can be read: give it only what systemd-run needs.
-        p = subprocess.Popen(a, env={k: os.environ[k] for k in ("PATH", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if k in os.environ})
-        try: code = p.wait(None if interactive else int(minutes) * 60); return code if code >= 0 else 128 - code
+        env = {k: os.environ[k] for k in ("PATH", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS") if k in os.environ}
+        # A signal while the child starts waits until this process can stop the child.
+        early, old = [], {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+        for s in old: signal.signal(s, lambda n, _: early.append(n))
+        p = subprocess.Popen(a, env=env)
+        try:
+            for s, h in old.items(): signal.signal(s, h)
+            if early: return 128 + early[0]
+            code = p.wait(None if interactive else int(minutes) * 60); return code if code >= 0 else 128 - code
         except subprocess.TimeoutExpired: print(f"pi-jail: stopped after {minutes} minutes (PI_JAIL_MINUTES)", file=sys.stderr); return 124
         finally: p.kill(); p.wait()
-    finally: shutil.rmtree(j, ignore_errors=True)
+    finally:
+        shutil.rmtree(j, ignore_errors=True)
+        if os.path.exists(j): print(f"pi-jail: couldn't delete all of {j}", file=sys.stderr)
 
 
 if __name__ == "__main__":

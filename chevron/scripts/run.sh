@@ -82,7 +82,10 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
   # worktree may hold its partial first attempt. If that account is limited too,
   # move to opencode-go/glm-5.3 while the Go window has room. Record each failed
   # run as outcome=rerun cause=provider.
-  limited=; grep -qi 'usage limit' "$LOG.pi.jsonl" && limited=1
+  # Only the last answer's own error counts: a brief or a file the run read can mention these words too.
+  error=$(jq -rs '[.[] | select(.type == "message_end" and .message.role == "assistant")
+    | .message.errorMessage // ""] | last // ""' "$LOG.pi.jsonl")
+  limited=; grep -qi 'usage limit' <<<"$error" && limited=1
   # Both Plus accounts are in use (user, 2026-12-18): a limited run retries once on the other.
   case "$MODEL" in openai/*) other="openai-plus2/${MODEL#openai/}" ;; openai-plus2/*) other="openai/${MODEL#openai-plus2/}" ;; *) other= ;; esac
   # Skip an account (or model) that the jail doesn't take.
@@ -98,7 +101,7 @@ if [ "$last_stop" = error ] || [ "$last_stop" = none ]; then
     } >"$retry_brief"
   fi
   if [ -n "$other" ] && [ -z "${PI_DELEGATE_RETRIED:-}" ] \
-      && { [ -n "$limited" ] || grep -q UND_ERR_CONNECT_TIMEOUT "$LOG.pi.jsonl"; }; then
+      && { [ -n "$limited" ] || grep -q UND_ERR_CONNECT_TIMEOUT <<<"$error"; }; then
     echo "run.sh: ${limited:+usage limit}${limited:-connect timeout}; retrying once on $other (log ${LOG##*/}-retry)" >&2
     PI_DELEGATE_RETRIED=plus exec "$0" "$WT" "$other" "$retry_brief" "${LOG##*/}-retry"
   fi
